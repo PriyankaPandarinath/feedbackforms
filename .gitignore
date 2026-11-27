@@ -6,3 +6,4 @@ Thumbs.db
 npm-debug.log*
 .env.local
 .env.*.local
+push-to-github.bat
