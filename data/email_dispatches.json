@@ -1,0 +1,67 @@
+[
+  {
+    "id": "DISP-MWP5H1D3",
+    "timestamp": "2026-11-20T15:44:52.263Z",
+    "filingId": "FIL-TEST-9999",
+    "to": "priyanka.p@cse.nnrg.edu.in",
+    "subject": "Official Filing Copy: [FIL-TEST-9999] FDP Feedback - Verification — NNRG CSE-DS",
+    "category": "fdp",
+    "error": "Invalid login: 535 5.7.8 Authentication failed.",
+    "status": "FAILED"
+  },
+  {
+    "id": "DISP-MWP10BB1",
+    "timestamp": "2026-11-20T13:39:53.533Z",
+    "filingId": "FIL-TEST-VERIFY",
+    "to": "subhashini@nnrg.edu.in",
+    "subject": "Official Filing Copy: [FIL-TEST-VERIFY] Smart Attendance System — NNRG CSE-DS",
+    "category": "mini",
+    "messageId": "<9af5911d-a0b4-6afc-2ed8-1d238d5de249@cse.nnrg.edu.in>",
+    "previewUrl": "https://ethereal.email/message/awBNpNZuEQxEhHuYawBNqs40LAJkaBnpAAAAAbKhooOpROg24MxzcG9R01o",
+    "status": "SENT"
+  },
+  {
+    "id": "DISP-MWP0VT09",
+    "timestamp": "2026-11-20T13:36:23.193Z",
+    "filingId": "FIL-MWNTS106-952",
+    "to": "student.test@nnrg.edu.in",
+    "subject": "Official Filing Copy: [FIL-MWNTS106-952] Automated Email Verification - Cloud Computing & AI Synopsis — NNRG CSE-DS",
+    "category": "mini",
+    "messageId": "<47f6b1af-9712-c1c4-2014-fe00b3e9705f@cse.nnrg.edu.in>",
+    "previewUrl": "https://ethereal.email/message/awBMyNZuEQxEhGLGawBM2M40LAJkaBlKAAAAAdgyvaNCw8crJFDSK0DjFmI",
+    "status": "SENT"
+  },
+  {
+    "id": "DISP-MWNTSSFD",
+    "timestamp": "2026-11-19T17:30:18.985Z",
+    "filingId": "FIL-MWNTS106-952",
+    "to": "rahul.resend@nnrg.edu.in",
+    "subject": "Official Filing Copy: [FIL-MWNTS106-952] Automated Email Verification - Cloud Computing & AI Synopsis — NNRG CSE-DS",
+    "category": "mini",
+    "messageId": "<97b8a301-263b-a9a3-c03d-90985fe640c8@nnrg.edu.in>",
+    "previewUrl": "https://ethereal.email/message/av8yB9ZuEQxEYn9zav8yKmjCd8MK7jWvAAAAAq.7IdmWlpVlrWITERY3eBA",
+    "status": "SENT"
+  },
+  {
+    "id": "DISP-MWNTS5IS",
+    "timestamp": "2026-11-19T17:29:49.300Z",
+    "filingId": "FIL-MWNTS106-952",
+    "to": "rahul.sharma@nnrg.edu.in",
+    "subject": "Official Filing Copy: [FIL-MWNTS106-952] Automated Email Verification - Cloud Computing & AI Synopsis — NNRG CSE-DS",
+    "category": "mini",
+    "messageId": "<fb5110a9-a06c-46d0-9eaa-b8872c55af41@nnrg.edu.in>",
+    "previewUrl": "https://ethereal.email/message/av8yB9ZuEQxEYn9zav8yDGjCd8MK7jWDAAAAASt8bgSXHMHLwhNqekUwoxg",
+    "status": "SENT"
+  },
+  {
+    "id": "DISP-MWNT2MB7",
+    "timestamp": "2026-11-19T17:09:58.003Z",
+    "filingId": "FIL-TEST-001",
+    "to": "srinivas.test@example.com",
+    "subject": "Official Filing Copy: [FIL-TEST-001] 5-Day National FDP on Generative AI — NNRG CSE-DS",
+    "category": "fdp",
+    "messageId": "<ec5b3b47-6f85-e827-b464-ed2b482305b7@nnrg.edu.in>",
+    "previewUrl": "https://ethereal.email/message/av8tXtZuEQxEYhG5av8tZbyhcdNueJE6AAAAAdt5DCjMxVQ9jWtj5ICWhDQ",
+    "status": "SENT"
+  }
+]

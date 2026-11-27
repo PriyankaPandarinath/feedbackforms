@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "provider": "hostinger",
+  "host": "smtp.hostinger.com",
+  "port": 465,
+  "secure": true,
+  "user": "priyanka.p@cse.nnrg.edu.in",
+  "pass": "",
+  "from": "\"Mrs. Priyanka Pandarinath\" <priyanka.p@cse.nnrg.edu.in>",
+  "replyTo": "priyanka.p@cse.nnrg.edu.in",
+  "copyAdmin": false,
+  "adminEmail": "priyanka.p@cse.nnrg.edu.in"
+}

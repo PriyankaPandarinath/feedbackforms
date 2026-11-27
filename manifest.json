@@ -1,0 +1,83 @@
+{
+  "name": "NNRG Filing Vault - Feedback & Project Portals",
+  "short_name": "Filing Vault",
+  "description": "Department of CSE-Data Science Academic Filing Vault for Faculty Feedback, Mini & Major Projects, FDP Appraisal, Internships & Institutional Surveys.",
+  "id": "/?source=pwa",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "lang": "en-US",
+  "prefer_related_applications": false,
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "FDP - Outcome Based Education",
+      "short_name": "FDP Form",
+      "description": "Faculty Development Program on Outcome Based Education",
+      "url": "/?form=fdp-portal&standalone=true",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Faculty & Course Feedback",
+      "short_name": "Feedback",
+      "description": "Student Academic Course Feedback",
+      "url": "/?form=feedback-portal&standalone=true",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Mini Project Filing",
+      "short_name": "Mini Project",
+      "description": "III Year Mini Project Submission",
+      "url": "/?form=mini-portal&standalone=true",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Major Project Filing",
+      "short_name": "Major Project",
+      "description": "Final Year Capstone Project Submission",
+      "url": "/?form=major-portal&standalone=true",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
