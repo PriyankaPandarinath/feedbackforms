@@ -5,7 +5,25 @@
       "src": "server.js",
       "use": "@vercel/node",
       "config": {
-        "includeFiles": ["style.css", "app.js", "logo.png", "index.html", "database.json", "admin_profile.json", "supabase-config.js", "email-service.js", "generate-png-icons.js", "secure-storage.js", "manifest.json", "sw.js", "icon-192.png", "icon-512.png", "icon-192.svg", "icon-512.svg", "data/**"]
+        "includeFiles": [
+          "style.css",
+          "app.js",
+          "logo.png",
+          "index.html",
+          "database.json",
+          "admin_profile.json",
+          "supabase-config.js",
+          "email-service.js",
+          "generate-png-icons.js",
+          "secure-storage.js",
+          "manifest.json",
+          "sw.js",
+          "icon-192.png",
+          "icon-512.png",
+          "icon-192.svg",
+          "icon-512.svg",
+          "data/**"
+        ]
       }
     }
   ],

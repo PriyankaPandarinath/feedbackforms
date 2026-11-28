@@ -2602,9 +2602,9 @@ let socket;
 // ==========================================
 function getAppTheme() {
   try {
-    return localStorage.getItem('nnrg_app_theme') || 'dark';
+    return localStorage.getItem('nnrg_app_theme') || 'light';
   } catch (e) {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -2645,7 +2645,7 @@ function toggleAppTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   applyAppTheme(next);
   if (typeof showLiveToast === 'function') {
-    showLiveToast(`Switched to: ${next === 'dark' ? 'Royal Violet Dark Theme' : 'Soft Light Academic Theme'}`);
+    showLiveToast(`Switched to: ${next === 'dark' ? 'Royal Violet Dark Theme' : 'Soft Ice-Blue Theme'}`);
   }
 }
 

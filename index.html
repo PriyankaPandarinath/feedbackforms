@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Filing Vault - Feedback, Mini & Major Project Filing | Department of CSE-Data Science</title>
   <meta name="description" content="Manage and file academic feedback, mini project progress, and major project reports. A modern glassmorphic dashboard with dual roles.">
-  <meta name="theme-color" content="#1b0e3e">
+  <meta name="theme-color" content="#ebf2fe">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,7 +19,11 @@
     <script>
     (function() {
       try {
-        var savedTheme = localStorage.getItem('nnrg_app_theme') || 'dark';
+        var savedTheme = localStorage.getItem('nnrg_app_theme');
+        if (!savedTheme || savedTheme === 'dark') {
+          savedTheme = 'light';
+          localStorage.setItem('nnrg_app_theme', 'light');
+        }
         document.documentElement.setAttribute('data-theme', savedTheme);
       } catch (e) {}
     })();
