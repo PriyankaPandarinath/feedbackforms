@@ -2645,7 +2645,7 @@ function toggleAppTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   applyAppTheme(next);
   if (typeof showLiveToast === 'function') {
-    showLiveToast(`Switched to: ${next === 'dark' ? 'Executive Dark Mode' : 'Soft Light Academic Theme'}`);
+    showLiveToast(`Switched to: ${next === 'dark' ? 'Royal Violet Dark Theme' : 'Soft Light Academic Theme'}`);
   }
 }
 
