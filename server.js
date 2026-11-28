@@ -1439,10 +1439,28 @@ app.get('*', (req, res) => {
 });
 
 if (require.main === module) {
-  const PORT = process.env.PORT || 3000;
-  server.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
-  });
+  const DEFAULT_PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 5000;
+
+  function startServer(port) {
+    server.removeAllListeners('error');
+    server.once('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        const nextPort = port === 3000 ? 5000 : port + 1;
+        console.warn(`[Port in Use] Port ${port} is occupied. Automatically switching to http://localhost:${nextPort}...`);
+        startServer(nextPort);
+      } else {
+        console.error('Server error:', err);
+      }
+    });
+
+    server.listen(port, () => {
+      console.log(`\n==================================================`);
+      console.log(`  🚀 FilingVault is running at: http://localhost:${port}`);
+      console.log(`==================================================\n`);
+    });
+  }
+
+  startServer(DEFAULT_PORT);
 }
 
 module.exports = app;
