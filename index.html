@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=5.3.0">
+  <link rel="stylesheet" href="style.css?v=5.4.0">
 </head>
 <body>
 
@@ -1948,7 +1948,7 @@
               
               <div>
                 <label class="form-label" for="major-subcategory">Filing Stage / Type</label>
-                <select class="form-select" id="major-subcategory">
+                <select class="form-select" id="major-subcategory" onchange="handleMajorStageChange(this.value)">
                   <option>1: Domain Selection</option>
                   <option>2: Title Selection Review</option>
                   <option>3: Abstract Review</option>
@@ -1976,20 +1976,32 @@
               </div>
             </div>
 
+            <!-- Dynamic Stage-Specific Form Details -->
+            <div id="major-stage-dynamic-container" class="major-stage-panel">
+              <div class="major-stage-header">
+                <span id="major-stage-badge" class="major-stage-badge">Stage 1</span>
+                <span id="major-stage-subtitle" class="major-stage-subtitle">Domain Selection details</span>
+              </div>
+              <div id="major-stage-fields" class="form-grid" style="margin-bottom: 0;"></div>
+            </div>
+
             <div class="form-group-full" style="margin-bottom: 24px;">
-              <label class="form-label" for="major-comments">Detailed Abstract / Work Description</label>
+              <label class="form-label" id="major-comments-label" for="major-comments">Detailed Abstract / Work Description</label>
               <textarea class="form-textarea" id="major-comments" placeholder="Enter details of your literature survey, methodology, dataset, and implementation results..." required></textarea>
             </div>
 
             <!-- Upload File Widget -->
             <div class="form-group-full">
-              <label class="form-label">Attach File Signature (PDF/ZIP)</label>
+              <label class="form-label" id="major-file-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span>Attach Document / File (PDF/ZIP/DOCX)</span>
+                <span id="major-file-req-badge" class="major-file-req-badge is-optional">Optional</span>
+              </label>
               <div class="upload-zone" id="major-upload-zone">
                 <span class="upload-icon">
                   <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                 </span>
                 <div class="upload-text"><strong>Click to upload</strong> or drag and drop</div>
-                <div class="upload-subtext">PDF or ZIP files up to 10MB</div>
+                <div class="upload-subtext" id="major-upload-subtext">PDF, DOCX, or ZIP files up to 10MB</div>
                 <input type="file" id="major-file-input" style="display: none;" accept=".pdf,.zip,.doc,.docx" />
               </div>
               
@@ -2005,7 +2017,7 @@
             </div>
 
             <div class="btn-row">
-              <button type="reset" class="btn btn-secondary" onclick="resetDomainDropdowns('major')">Reset Fields</button>
+              <button type="reset" class="btn btn-secondary" onclick="setTimeout(function(){ if (window.resetMajorProjectFormState) resetMajorProjectFormState(); }, 20)">Reset Fields</button>
               <button type="submit" class="btn btn-primary" style="background: var(--color-major); border-color: var(--color-major);">
                 <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 Submit Major Project Filing
@@ -7286,7 +7298,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.8.0"></script>
+  <script src="app.js?v=6.9.0"></script>
 
 </body>
 </html>

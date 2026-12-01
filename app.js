@@ -4250,6 +4250,11 @@ function handleCategoryFileUpload(file, category) {
   if (!file) return;
   
   state.uploadedFile = file.name;
+  state.uploadedFilesByCategory = state.uploadedFilesByCategory || {};
+  state.uploadedFilesByCategory[category] = file.name;
+
+  const uploadZone = document.getElementById(`${category}-upload-zone`);
+  if (uploadZone) uploadZone.classList.remove('upload-required-missing');
 
   // Read file data as Base64 to store in in-app IndexedDB
   const reader = new FileReader();
@@ -5573,6 +5578,324 @@ function submitMiniProject(e) {
   showSubmissionSuccess(newSubmission);
 }
 
+const MAJOR_STAGE_CONFIG = {
+  '1: Domain Selection': {
+    badge: 'Stage 1 • Domain Selection',
+    subtitle: 'Select your primary technical domain and problem focus area',
+    commentsLabel: 'Domain Scope & Research Motivation',
+    commentsPlaceholder: 'Describe why this technical domain was selected and what problem area your team aims to solve...',
+    fileRequired: false,
+    fileHint: 'Optional: Upload domain reference notes or survey brief (PDF/DOCX/ZIP up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-domain',
+        label: 'Primary Research Domain',
+        type: 'select',
+        required: true,
+        options: ['AI & Machine Learning', 'Cloud Computing', 'Generative AI', 'Natural Language Processing (NLP)', 'Blockchain & Web3', 'Big Data Analytics', 'Cyber Security', 'Dark Patterns', 'Quantum Computing', 'Cryptography', 'IoT & Embedded Systems', 'Other']
+      },
+      {
+        id: 'major-dyn-focus',
+        label: 'Sub-Area / Problem Focus',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Healthcare Diagnostics, Fraud Detection, Smart City IoT'
+      },
+      {
+        id: 'major-dyn-reason',
+        label: 'Key Technology / Tools Planned',
+        type: 'text',
+        required: false,
+        placeholder: 'e.g. Python, TensorFlow, React, AWS / Kubernetes'
+      }
+    ]
+  },
+  '2: Title Selection Review': {
+    badge: 'Stage 2 • Title Selection Review',
+    subtitle: 'Submit candidate project titles and highlight novelty for panel approval',
+    commentsLabel: 'Objective & Novelty of Proposed Title',
+    commentsPlaceholder: 'Explain the project objective, novelty compared to existing solutions, and expected outcome...',
+    fileRequired: false,
+    fileHint: 'Optional: Upload Title Approval Sheet or Base IEEE Paper (PDF/DOCX/ZIP up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-title-opt1',
+        label: 'Proposed Title Option 1 (Primary)',
+        type: 'text',
+        required: true,
+        placeholder: 'Enter primary proposed project title'
+      },
+      {
+        id: 'major-dyn-title-opt2',
+        label: 'Proposed Title Option 2 (Alternative)',
+        type: 'text',
+        required: false,
+        placeholder: 'Enter alternate title if applicable'
+      },
+      {
+        id: 'major-dyn-tech-domain',
+        label: 'Approved / Target Technical Domain',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Generative AI / Cloud Security'
+      }
+    ]
+  },
+  '3: Abstract Review': {
+    badge: 'Stage 3 • Abstract Review',
+    subtitle: 'Provide problem statement, methodology, dataset & attach Abstract PDF (Mandatory)',
+    commentsLabel: 'Complete Project Abstract (250–400 words)',
+    commentsPlaceholder: 'Paste your complete structured abstract covering problem statement, methodology, and expected results...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach Signed Abstract Document (PDF/DOCX up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-problem',
+        label: 'Key Problem Statement',
+        type: 'text',
+        required: true,
+        placeholder: 'State the core research or engineering problem'
+      },
+      {
+        id: 'major-dyn-method',
+        label: 'Proposed Methodology / Algorithm',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Transformer + RAG pipeline / Hybrid CNN-LSTM'
+      },
+      {
+        id: 'major-dyn-dataset',
+        label: 'Dataset & Tools / Framework',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Kaggle MIMIC-III Dataset, PyTorch, FastAPI'
+      }
+    ]
+  },
+  '4: Proposed and Existing System Review': {
+    badge: 'Stage 4 • Proposed & Existing System Review',
+    subtitle: 'Compare existing limitations with proposed architecture & attach survey document (Mandatory)',
+    commentsLabel: 'Comparative Analysis (Existing vs. Proposed System)',
+    commentsPlaceholder: 'Summarize existing system bottlenecks, your literature review findings, and proposed improvements...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach Literature Survey & System Comparison PPT/PDF (up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-existing',
+        label: 'Existing System Limitations',
+        type: 'text',
+        required: true,
+        placeholder: 'Key drawbacks, accuracy limits, or scalability gaps in current systems'
+      },
+      {
+        id: 'major-dyn-proposed',
+        label: 'Proposed System Advantages',
+        type: 'text',
+        required: true,
+        placeholder: 'How your proposed system improves accuracy, speed, cost, or security'
+      },
+      {
+        id: 'major-dyn-papers',
+        label: 'Base IEEE / Journal References Reviewed',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. 5 IEEE Transactions / Springer Papers (2023–2026)'
+      }
+    ]
+  },
+  '5: SRS Review': {
+    badge: 'Stage 5 • SRS Review',
+    subtitle: 'Specify functional/non-functional requirements & attach SRS document (Mandatory)',
+    commentsLabel: 'SRS Scope, User Roles & System Constraints',
+    commentsPlaceholder: 'Detail the Software Requirements Specification scope, user classes, constraints, and external interfaces...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach IEEE Software Requirements Specification (SRS) PDF/DOCX (up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-func-req',
+        label: 'Functional Requirements Summary',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Auth module, Data ingestion, Prediction API, Reporting'
+      },
+      {
+        id: 'major-dyn-nonfunc-req',
+        label: 'Non-Functional Requirements',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. < 200ms latency, HTTPS/AES-256 security, 99.5% uptime'
+      },
+      {
+        id: 'major-dyn-hwsw',
+        label: 'Hardware & Software Requirements',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. 16GB RAM, GPU / Node.js v20, Python 3.11, PostgreSQL'
+      }
+    ]
+  },
+  '6: Design Review': {
+    badge: 'Stage 6 • Design Review',
+    subtitle: 'Document architecture, UML diagrams & database schema, and attach Design PDF (Mandatory)',
+    commentsLabel: 'System Architecture & Module Design Description',
+    commentsPlaceholder: 'Explain data flow, component interactions, database schema, and API architecture...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach System Design Document & UML Diagrams PDF/ZIP (up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-arch',
+        label: 'Architecture Pattern & Core Modules',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Microservices / 3-Tier MVC with Auth, Inference & UI modules'
+      },
+      {
+        id: 'major-dyn-uml',
+        label: 'UML & Architecture Diagrams Included',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Use Case, Class, Sequence, Activity, Data Flow, ER Diagram'
+      },
+      {
+        id: 'major-dyn-db',
+        label: 'Database Schema / API Design Overview',
+        type: 'text',
+        required: false,
+        placeholder: 'e.g. 6 normalized tables + REST JSON endpoints'
+      }
+    ]
+  },
+  '7: Testing Review': {
+    badge: 'Stage 7 • Testing Review',
+    subtitle: 'Report test cases, pass rate & benchmarks, and attach Test Report (Mandatory)',
+    commentsLabel: 'Test Results, Validation Summary & Bug Fixes',
+    commentsPlaceholder: 'Describe test scenarios executed, edge cases verified, defect fixes, and performance evaluation...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach Test Cases Log, Output Screenshots & Evaluation Report PDF/ZIP (up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-test-types',
+        label: 'Testing Types Performed',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Unit Testing, Integration Testing, System Testing, UAT'
+      },
+      {
+        id: 'major-dyn-test-cases',
+        label: 'Test Cases Count & Pass Rate',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. 30 Executed — 29 Passed, 1 Resolved (96.7% Pass)'
+      },
+      {
+        id: 'major-dyn-metrics',
+        label: 'Accuracy / Performance Metrics',
+        type: 'text',
+        required: false,
+        placeholder: 'e.g. Accuracy 94.2%, F1-Score 0.93, Avg Response 140ms'
+      }
+    ]
+  },
+  '8: Final Review': {
+    badge: 'Stage 8 • Final Review',
+    subtitle: 'Provide plagiarism percentage, deployment status & attach Final Thesis + Code (Mandatory)',
+    commentsLabel: 'Final Thesis Summary, Outcomes & Future Enhancements',
+    commentsPlaceholder: 'Summarize final project achievements, real-world impact, limitations, and future scope...',
+    fileRequired: true,
+    fileHint: 'Mandatory: Attach Final Bound Thesis PDF, Plagiarism Report & Source Code ZIP (up to 10MB)',
+    fields: [
+      {
+        id: 'major-dyn-plagiarism',
+        label: 'Plagiarism Check Percentage (%)',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. 8% (DrillBit / Turnitin Verified)'
+      },
+      {
+        id: 'major-dyn-publication',
+        label: 'Publication / Deployment Status',
+        type: 'text',
+        required: true,
+        placeholder: 'e.g. Live Cloud Deployment + IEEE Conference Paper Submitted'
+      },
+      {
+        id: 'major-dyn-viva',
+        label: 'External Viva Readiness',
+        type: 'select',
+        required: true,
+        options: ['Ready for External Viva', 'Completed & Verified by Guide', 'Minor Thesis Formatting Pending']
+      }
+    ]
+  }
+};
+
+function handleMajorStageChange(stageVal) {
+  const stageEl = document.getElementById('major-subcategory');
+  const selectedStage = stageVal || (stageEl ? stageEl.value : '1: Domain Selection');
+  const cfg = MAJOR_STAGE_CONFIG[selectedStage] || MAJOR_STAGE_CONFIG['1: Domain Selection'];
+
+  const badgeEl = document.getElementById('major-stage-badge');
+  const subEl = document.getElementById('major-stage-subtitle');
+  const fieldsEl = document.getElementById('major-stage-fields');
+  const commentsLabelEl = document.getElementById('major-comments-label');
+  const commentsEl = document.getElementById('major-comments');
+  const fileReqBadgeEl = document.getElementById('major-file-req-badge');
+  const uploadSubtextEl = document.getElementById('major-upload-subtext');
+  const uploadZoneEl = document.getElementById('major-upload-zone');
+
+  if (badgeEl) badgeEl.textContent = cfg.badge;
+  if (subEl) subEl.textContent = cfg.subtitle;
+  if (commentsLabelEl) commentsLabelEl.textContent = cfg.commentsLabel;
+  if (commentsEl) commentsEl.placeholder = cfg.commentsPlaceholder;
+
+  if (fileReqBadgeEl) {
+    fileReqBadgeEl.textContent = cfg.fileRequired ? '* Mandatory Attachment' : 'Optional Attachment';
+    fileReqBadgeEl.classList.toggle('is-required', cfg.fileRequired);
+    fileReqBadgeEl.classList.toggle('is-optional', !cfg.fileRequired);
+  }
+  if (uploadSubtextEl) uploadSubtextEl.textContent = cfg.fileHint;
+  if (uploadZoneEl) {
+    uploadZoneEl.classList.toggle('upload-required-active', cfg.fileRequired);
+    uploadZoneEl.classList.remove('upload-required-missing');
+  }
+
+  if (fieldsEl) {
+    fieldsEl.innerHTML = cfg.fields.map(f => {
+      const reqStar = f.required ? ' <span style="color:#ef4444;">*</span>' : '';
+      const reqAttr = f.required ? 'required' : '';
+      if (f.type === 'select') {
+        return `
+          <div>
+            <label class="form-label" for="${escapeHtml(f.id)}">${escapeHtml(f.label)}${reqStar}</label>
+            <select class="form-select major-dynamic-input" id="${escapeHtml(f.id)}" data-label="${escapeHtml(f.label)}" ${reqAttr}>
+              <option value="" disabled selected>-- Select ${escapeHtml(f.label)} --</option>
+              ${(f.options || []).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}
+            </select>
+          </div>
+        `;
+      }
+      return `
+        <div>
+          <label class="form-label" for="${escapeHtml(f.id)}">${escapeHtml(f.label)}${reqStar}</label>
+          <input type="text" class="form-input major-dynamic-input" id="${escapeHtml(f.id)}" data-label="${escapeHtml(f.label)}" placeholder="${escapeHtml(f.placeholder || '')}" ${reqAttr} />
+        </div>
+      `;
+    }).join('');
+  }
+}
+window.handleMajorStageChange = handleMajorStageChange;
+
+function resetMajorProjectFormState() {
+  state.uploadedFile = null;
+  if (state.uploadedFilesByCategory) state.uploadedFilesByCategory.major = null;
+  const fileInput = document.getElementById('major-file-input');
+  if (fileInput) fileInput.value = '';
+  const prog = document.getElementById('major-progress-container');
+  if (prog) prog.style.display = 'none';
+  handleMajorStageChange();
+}
+window.resetMajorProjectFormState = resetMajorProjectFormState;
+
 function submitMajorProject(e) {
   if (e) {
     if (e.preventDefault) e.preventDefault();
@@ -5587,6 +5910,25 @@ function submitMajorProject(e) {
     form.reportValidity();
     return;
   }
+
+  const subcategory = (document.getElementById('major-subcategory')?.value || '').trim() || '1: Domain Selection';
+  const stageCfg = MAJOR_STAGE_CONFIG[subcategory] || MAJOR_STAGE_CONFIG['1: Domain Selection'];
+
+  const majorFileInput = document.getElementById('major-file-input');
+  const uploadedMajorName = (state.uploadedFilesByCategory && state.uploadedFilesByCategory.major)
+    || (majorFileInput && majorFileInput.files && majorFileInput.files[0] ? majorFileInput.files[0].name : null);
+
+  if (stageCfg.fileRequired && !uploadedMajorName) {
+    const uploadZone = document.getElementById('major-upload-zone');
+    if (uploadZone) {
+      uploadZone.classList.add('upload-required-missing');
+      uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    showLiveToast('Attachment Required', `Please attach the required document for "${subcategory}" before submitting.`, '📎');
+    alert(`Attachment is mandatory for "${subcategory}".\n\n${stageCfg.fileHint}`);
+    return;
+  }
+
   form.dataset.submitting = 'true';
   
   // 1 Team Lead + 3 Team Members
@@ -5601,13 +5943,25 @@ function submitMajorProject(e) {
   const m3Id = (document.getElementById('major-member3-id')?.value || '').trim();
 
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
-  const subcategory = (document.getElementById('major-subcategory')?.value || '').trim() || '1: Domain Selection';
   const guide = (document.getElementById('major-guide')?.value || '').trim() || 'Project Supervisor';
   const group = (document.getElementById('major-group')?.value || '').trim();
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
   const academicYear = getSelectedAcademicYears('major-ay');
   const year = getSelectedRadioValue('major-year', 'Year IV yr');
   const semester = getSelectedRadioValue('major-sem', 'Sem I');
+
+  // Collect dynamic stage-specific responses
+  const stageDetails = {};
+  const stageDetailLines = [];
+  document.querySelectorAll('#major-stage-fields .major-dynamic-input').forEach(el => {
+    const label = el.getAttribute('data-label') || el.id;
+    const val = (el.value || '').trim();
+    if (val) {
+      stageDetails[label] = val;
+      stageDetailLines.push(`- ${label}: ${val}`);
+    }
+  });
+  const stageDetailsBlock = stageDetailLines.length > 0 ? `\nStage Specific Details (${subcategory}):\n${stageDetailLines.join('\n')}` : '';
 
   // Build team members structured summary
   const teamList = [];
@@ -5636,6 +5990,7 @@ function submitMajorProject(e) {
     academicYear: academicYear,
     year: year,
     semester: semester,
+    stageDetails: stageDetails,
     studentName: leadName,
     studentId: leadId,
     leadName: leadName,
@@ -5649,17 +6004,15 @@ function submitMajorProject(e) {
     teamMembers: teamMembersFormatted,
     date: today,
     status: 'pending',
-    fileName: state.uploadedFile || 'major_thesis.pdf',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${teamBreakdown}\nAbstract: ${comments}`,
+    fileName: uploadedMajorName || 'major_project_filing.pdf',
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
     reviewNotes: ''
   };
 
   saveAndSyncFiling(newSubmission);
 
   form.reset();
-  state.uploadedFile = null;
-  const prog = document.getElementById('major-progress-container');
-  if (prog) prog.style.display = 'none';
+  resetMajorProjectFormState();
 
   setTimeout(() => { form.dataset.submitting = 'false'; }, 1000);
 
@@ -7260,9 +7613,10 @@ function initializeFormDefaults() {
     });
   }
 
-  // Initialize Domain Preferences Dropdown for Mini Project & 5 FDP Speakers
+  // Initialize Domain Preferences Dropdown for Mini Project, Major Project Stages & 5 FDP Speakers
   try {
     populateDomainDropdowns('mini', true);
+    handleMajorStageChange();
     populateFdpSpeakerDropdowns(true);
   } catch (e) {
     console.warn('Error initializing dropdowns:', e);

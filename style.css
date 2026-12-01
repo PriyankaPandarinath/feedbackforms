@@ -7465,3 +7465,94 @@ body.standalone-form-mode .student-portal-banner {
   }
 }
 
+
+/* Major Project Dynamic Stage Panel & Conditional File Requirement */
+.major-stage-panel {
+  background: rgba(124, 58, 237, 0.12);
+  border: 1px solid rgba(192, 132, 252, 0.32);
+  border-radius: var(--border-radius-md);
+  padding: 16px 18px;
+  margin: 4px 0 22px 0;
+}
+
+.major-stage-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(192, 132, 252, 0.2);
+}
+
+.major-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  color: #ffffff;
+}
+
+.major-stage-subtitle {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.major-file-req-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.major-file-req-badge.is-required {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.major-file-req-badge.is-optional {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+}
+
+.upload-zone.upload-required-active {
+  border-color: rgba(244, 63, 94, 0.55);
+}
+
+.upload-zone.upload-required-missing {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+}
+
+[data-theme="light"] .major-stage-panel {
+  background: #f8faff;
+  border-color: #bfdbfe;
+}
+
+[data-theme="light"] .major-stage-header {
+  border-bottom-color: #dbeafe;
+}
+
+[data-theme="light"] .major-file-req-badge.is-required {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+[data-theme="light"] .major-file-req-badge.is-optional {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
