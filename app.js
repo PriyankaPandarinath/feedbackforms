@@ -2602,9 +2602,9 @@ let socket;
 // ==========================================
 function getAppTheme() {
   try {
-    return localStorage.getItem('nnrg_app_theme') || 'light';
+    return localStorage.getItem('nnrg_app_theme') || 'dark';
   } catch (e) {
-    return 'light';
+    return 'dark';
   }
 }
 
@@ -4548,6 +4548,40 @@ function handleVaultCategoryChange(val) {
 }
 window.handleVaultCategoryChange = handleVaultCategoryChange;
 
+function renderVaultCriteriaStrip(activeFilings, activeCriteria) {
+  const strip = document.getElementById('vault-criteria-strip');
+  if (!strip) return;
+
+  const cards = [
+    { key: 'all', code: 'All Forms', title: 'All Criteria', forms: 'All 15 form categories' },
+    { key: 'c1', code: 'Criteria 1', title: 'Curricular Aspects', forms: 'Feedback, Alumni, Employer, IV, Parents' },
+    { key: 'c2', code: 'Criteria 2', title: 'Teaching & Evaluation', forms: 'Faculty Feedback, Projects, Workshops, Exit' },
+    { key: 'c3', code: 'Criteria 3', title: 'Research & Innovation', forms: 'Mini/Major Projects, Hackathons, Guest Lec.' },
+    { key: 'c4', code: 'Criteria 4', title: 'Infrastructure', forms: 'Labs, Library & Campus Facilities' },
+    { key: 'c5', code: 'Criteria 5', title: 'Student Progression', forms: 'Internships, Hackathons, Exit, Alumni' },
+    { key: 'c6', code: 'Criteria 6', title: 'Governance & FDP', forms: 'FDP Appraisal, Administration, Parents' }
+  ];
+
+  const counts = { all: activeFilings.length, c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6: 0 };
+  activeFilings.forEach(item => {
+    const info = getFilingCriteriaInfo(item);
+    info.keys.forEach(k => {
+      if (counts[k] !== undefined) counts[k] += 1;
+    });
+  });
+
+  strip.innerHTML = cards.map(c => `
+    <button type="button" class="vault-criteria-card ${activeCriteria === c.key ? 'active' : ''}" onclick="handleVaultCriteriaChange('${c.key}')" title="Filter by ${escapeHtml(c.code)}: ${escapeHtml(c.title)}">
+      <div class="vault-criteria-card-top">
+        <span class="vault-criteria-card-code">${escapeHtml(c.code)}</span>
+        <span class="vault-criteria-card-count">${counts[c.key]}</span>
+      </div>
+      <div class="vault-criteria-card-title">${escapeHtml(c.title)}</div>
+      <div class="vault-criteria-card-forms">${escapeHtml(c.forms)}</div>
+    </button>
+  `).join('');
+}
+
 // Filing Repository render, search and filters
 function renderVault() {
   const tbody = document.getElementById('vault-table-body');
@@ -4580,12 +4614,17 @@ function renderVault() {
     state.filings = JSON.parse(JSON.stringify(INITIAL_FILINGS));
   }
 
-  // Update dynamic counts in category dropdown options
+  // Update dynamic counts in category dropdown options & criteria strip
   try {
     updateVaultCategoryOptionCounts();
   } catch (e) {}
 
-  const activeTotal = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete).length;
+  const activeFilingsList = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
+  const activeTotal = activeFilingsList.length;
+
+  try {
+    renderVaultCriteriaStrip(activeFilingsList, criteriaFilter);
+  } catch (e) {}
 
   const filtered = state.filings.filter(item => {
     if (!item) return false;
@@ -4653,7 +4692,7 @@ function renderVault() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
+        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
           <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">No matching filed records found.</div>
           ${isFiltered ? `
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
@@ -4777,7 +4816,7 @@ function renderVault() {
 
     tr.innerHTML = `
       <td class="vault-cell-id">
-        <div class="vault-id-text">${escapeHtml(item.id)}</div>
+        <div class="vault-id-text" title="${escapeHtml(item.id)}">${escapeHtml(item.id)}</div>
         <div class="vault-id-meta">
           <span class="vault-date-text">${escapeHtml(item.date || '')}</span>
           <span class="vault-hash-chip" title="Cryptographically Sealed (SHA-256): ${escapeHtml(item.integrityHash || 'Verified Authentic')}">
@@ -4794,10 +4833,10 @@ function renderVault() {
         </div>
         <div class="vault-filled-summary">${escapeHtml(criteriaInfo.filledSummary)}</div>
       </td>
-      <td class="vault-cell-category">${categoryBadge}</td>
-      <td class="vault-cell-filer">
-        <div class="vault-filer-name">${escapeHtml(item.studentName)}</div>
-        <div class="vault-filer-id">${escapeHtml(item.studentId)}</div>
+      <td class="vault-cell-category-filer">
+        <div>${categoryBadge}</div>
+        <div class="vault-filer-name" title="${escapeHtml(item.studentName)}">${escapeHtml(item.studentName)}</div>
+        <div class="vault-filer-id" title="${escapeHtml(item.studentId)}">${escapeHtml(item.studentId)}</div>
       </td>
       <td class="vault-cell-file">
         <a href="javascript:void(0)" onclick="downloadFilingAsPDF('${item.id}')" title="Download ${escapeHtml(fullFileName)}" class="vault-file-link">

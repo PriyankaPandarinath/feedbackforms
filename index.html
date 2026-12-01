@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Filing Vault - Feedback, Mini & Major Project Filing | Department of CSE-Data Science</title>
   <meta name="description" content="Manage and file academic feedback, mini project progress, and major project reports. A modern glassmorphic dashboard with dual roles.">
-  <meta name="theme-color" content="#ebf2fe">
+  <meta name="theme-color" content="#1b0e3e">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,16 +19,16 @@
     <script>
     (function() {
       try {
-        var savedTheme = localStorage.getItem('nnrg_app_theme');
-        if (!savedTheme || savedTheme === 'dark') {
-          savedTheme = 'light';
-          localStorage.setItem('nnrg_app_theme', 'light');
+        if (!localStorage.getItem('nnrg_theme_v3_purple')) {
+          localStorage.setItem('nnrg_app_theme', 'dark');
+          localStorage.setItem('nnrg_theme_v3_purple', '1');
         }
+        var savedTheme = localStorage.getItem('nnrg_app_theme') || 'dark';
         document.documentElement.setAttribute('data-theme', savedTheme);
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=4.7.0">
+  <link rel="stylesheet" href="style.css?v=4.8.0">
 </head>
 <body>
 
@@ -6382,6 +6382,9 @@
           </div>
         </div>
 
+        <!-- NAAC / Academic Criteria Overview Cards (Click to filter) -->
+        <div class="vault-criteria-strip" id="vault-criteria-strip" aria-label="Filter filings by NAAC Criteria"></div>
+
         <div class="vault-header">
           <div class="vault-search-row">
             <div class="search-wrapper">
@@ -6450,13 +6453,12 @@
           <table class="vault-table">
             <thead>
               <tr>
-                <th style="width: 145px;">Filing ID &amp; Date</th>
-                <th>Form Title &amp; Criteria Filled</th>
-                <th style="width: 128px;">Category</th>
-                <th style="width: 170px;">Filer Details</th>
-                <th style="width: 135px;">Document</th>
-                <th style="width: 105px;">Status</th>
-                <th style="width: 170px; text-align: right;">Actions</th>
+                <th style="width: 14%;">ID &amp; Date</th>
+                <th style="width: 32%;">Form Title &amp; Criteria Filled</th>
+                <th style="width: 20%;">Category &amp; Filer</th>
+                <th style="width: 11%;">File</th>
+                <th style="width: 9%;">Status</th>
+                <th style="width: 14%; text-align: right;">Actions</th>
               </tr>
             </thead>
             <tbody id="vault-table-body">
@@ -7362,7 +7364,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.2.0"></script>
+  <script src="app.js?v=6.3.0"></script>
 
 </body>
 </html>

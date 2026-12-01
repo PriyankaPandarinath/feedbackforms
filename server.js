@@ -150,9 +150,21 @@ app.get('/sw.js', (req, res) => {
   res.status(404).send('SW not found');
 });
 
-// Serve static assets (style.css, app.js, logo.png, etc.)
-app.use(express.static(path.join(__dirname)));
-app.use(express.static(process.cwd()));
+// Serve static assets with no-store for HTML/CSS/JS so updates appear immediately
+app.use(express.static(path.join(__dirname), {
+  setHeaders: (res, filePath) => {
+    if (/\.(html|css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+  }
+}));
+app.use(express.static(process.cwd(), {
+  setHeaders: (res, filePath) => {
+    if (/\.(html|css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+  }
+}));
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
