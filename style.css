@@ -7591,7 +7591,7 @@ body.standalone-form-mode .student-portal-banner {
 
 .major-batch-controls-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr;
   gap: 14px;
   margin-bottom: 0;
 }

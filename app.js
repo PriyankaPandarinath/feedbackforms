@@ -6023,23 +6023,16 @@ function buildBatchOptionMarkup(b) {
   return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)}${escapeHtml(titleTag)}</option>`;
 }
 
-function initMajorBatchSelector(sectionFilter) {
+function initMajorBatchSelector() {
   const sel = document.getElementById('major-batch-select');
   if (!sel) return;
-  const activeFilter = sectionFilter || (document.getElementById('major-section')?.value) || 'All';
   const secA = MAJOR_PROJECT_BATCHES.filter(b => b.section === 'Section A');
   const secB = MAJOR_PROJECT_BATCHES.filter(b => b.section === 'Section B');
 
-  if (activeFilter === 'Section A') {
-    sel.innerHTML = '<option value="">-- Select Section A Batch (1 to 22) --</option>' + secA.map(buildBatchOptionMarkup).join('');
-  } else if (activeFilter === 'Section B') {
-    sel.innerHTML = '<option value="">-- Select Section B Batch (23 to 44) --</option>' + secB.map(buildBatchOptionMarkup).join('');
-  } else {
-    sel.innerHTML =
-      '<option value="">-- Select Batch (1 to 44) --</option>' +
-      `<optgroup label="IV Year II Sem — Section A (Batches 1–22)">${secA.map(buildBatchOptionMarkup).join('')}</optgroup>` +
-      `<optgroup label="IV Year II Sem — Section B (Batches 23–44)">${secB.map(buildBatchOptionMarkup).join('')}</optgroup>`;
-  }
+  sel.innerHTML =
+    '<option value="">-- Select Batch (1 to 44) --</option>' +
+    `<optgroup label="IV Year II Sem — Section A (Batches 1–22)">${secA.map(buildBatchOptionMarkup).join('')}</optgroup>` +
+    `<optgroup label="IV Year II Sem — Section B (Batches 23–44)">${secB.map(buildBatchOptionMarkup).join('')}</optgroup>`;
 }
 window.initMajorBatchSelector = initMajorBatchSelector;
 
@@ -6101,18 +6094,11 @@ function selectMajorBatch(batchVal) {
       summaryEl.innerHTML = '';
     }
     const secBadge = document.getElementById('major-section-badge');
-    const secVal = document.getElementById('major-section')?.value;
-    if (secBadge) secBadge.textContent = secVal && secVal !== 'All' ? `IV Year • II Sem • ${secVal}` : 'IV Year • II Sem • Section A & B';
+    if (secBadge) secBadge.textContent = 'IV Year • II Sem • Section A & B';
     return;
   }
 
   const activeSec = entry.section || 'Section A';
-  const sectionEl = document.getElementById('major-section');
-  if (sectionEl && sectionEl.value !== 'All' && sectionEl.value !== activeSec) {
-    sectionEl.value = activeSec;
-    initMajorBatchSelector(activeSec);
-    if (sel) sel.value = String(entry.batch);
-  }
 
   const secBadge = document.getElementById('major-section-badge');
   if (secBadge) secBadge.textContent = `IV Year • II Sem • ${activeSec}`;
@@ -6148,29 +6134,6 @@ function selectMajorBatch(batchVal) {
 }
 window.selectMajorBatch = selectMajorBatch;
 
-function onMajorSectionChange() {
-  const sel = document.getElementById('major-batch-select');
-  const sectionEl = document.getElementById('major-section');
-  const secVal = sectionEl?.value || 'All';
-  const prevBatch = sel ? sel.value : '';
-
-  initMajorBatchSelector(secVal);
-
-  const prevEntry = prevBatch ? MAJOR_PROJECT_BATCHES.find(b => String(b.batch) === String(prevBatch)) : null;
-  if (prevEntry && (secVal === 'All' || prevEntry.section === secVal)) {
-    if (sel) sel.value = prevBatch;
-    const activeSec = secVal === 'All' ? prevEntry.section : secVal;
-    const groupEl = document.getElementById('major-group');
-    if (groupEl) groupEl.value = `Batch ${prevEntry.batch} (${activeSec})`;
-    const secBadge = document.getElementById('major-section-badge');
-    if (secBadge) secBadge.textContent = `IV Year • II Sem • ${activeSec}`;
-  } else {
-    if (sel) sel.value = '';
-    selectMajorBatch('');
-  }
-}
-window.onMajorSectionChange = onMajorSectionChange;
-
 function resetMajorProjectFormState() {
   state.uploadedFile = null;
   if (state.uploadedFilesByCategory) state.uploadedFilesByCategory.major = null;
@@ -6178,9 +6141,6 @@ function resetMajorProjectFormState() {
   if (fileInput) fileInput.value = '';
   const prog = document.getElementById('major-progress-container');
   if (prog) prog.style.display = 'none';
-  const sectionEl = document.getElementById('major-section');
-  if (sectionEl) sectionEl.value = 'All';
-  initMajorBatchSelector('All');
   const batchSel = document.getElementById('major-batch-select');
   if (batchSel) batchSel.value = '';
   const summaryEl = document.getElementById('major-batch-summary');
@@ -6252,8 +6212,7 @@ function submitMajorProject(e) {
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
   const guide = (document.getElementById('major-guide')?.value || '').trim() || batchEntry.guide || 'Project Supervisor';
   const domain = (document.getElementById('major-domain')?.value || '').trim() || batchEntry.domain || '';
-  const secVal = (document.getElementById('major-section')?.value || '').trim();
-  const section = (secVal && secVal !== 'All') ? secVal : (batchEntry.section || 'Section A');
+  const section = batchEntry.section || 'Section A';
   const group = (document.getElementById('major-group')?.value || '').trim() || `Batch ${batchEntry.batch} (${section})`;
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
   const academicYear = getSelectedAcademicYears('major-ay');
