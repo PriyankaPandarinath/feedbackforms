@@ -5938,7 +5938,7 @@ function setRadioSelectionAndCard(name, value) {
 function initMajorBatchSelector() {
   const sel = document.getElementById('major-batch-select');
   if (sel) {
-    sel.innerHTML = '<option value="">-- Select Batch (1 to 22) or Enter Manually Below --</option>' +
+    sel.innerHTML = '<option value="">-- Select Batch (1 to 22) --</option>' +
       MAJOR_PROJECT_BATCHES.map(b => {
         const count = 1 + b.members.length;
         return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)}) • ${count} Students</option>`;
@@ -5998,25 +5998,12 @@ function selectMajorBatch(batchVal) {
     return;
   }
 
-  const setVal = (id, v) => {
-    const el = document.getElementById(id);
-    if (el) el.value = v || '';
-  };
-
-  setVal('major-lead-name', entry.lead.name);
-  setVal('major-lead-id', entry.lead.id);
-  setVal('major-member1-name', entry.members[0]?.name || '');
-  setVal('major-member1-id', entry.members[0]?.id || '');
-  setVal('major-member2-name', entry.members[1]?.name || '');
-  setVal('major-member2-id', entry.members[1]?.id || '');
-  setVal('major-member3-name', entry.members[2]?.name || '');
-  setVal('major-member3-id', entry.members[2]?.id || '');
-
   const sectionEl = document.getElementById('major-section');
   if (sectionEl) sectionEl.value = entry.section || 'Section A';
   const activeSec = sectionEl?.value || entry.section || 'Section A';
 
-  setVal('major-group', `Batch ${entry.batch} (${activeSec})`);
+  const groupEl = document.getElementById('major-group');
+  if (groupEl) groupEl.value = `Batch ${entry.batch} (${activeSec})`;
   setRadioSelectionAndCard('major-year', entry.year || 'Year IV yr');
   setRadioSelectionAndCard('major-sem', entry.semester || 'Sem II');
 
@@ -6095,24 +6082,30 @@ function submitMajorProject(e) {
     return;
   }
 
+  // Resolve selected Batch (1-22) team roster
+  const batchNumber = (document.getElementById('major-batch-select')?.value || '').trim();
+  const batchEntry = MAJOR_PROJECT_BATCHES.find(b => b.batch === parseInt(batchNumber, 10)) || null;
+  if (!batchEntry) {
+    showLiveToast('Batch Required', 'Please select your Batch / Team (1 to 22) before submitting.', '👥');
+    document.getElementById('major-batch-select')?.focus();
+    return;
+  }
+
   form.dataset.submitting = 'true';
-  
-  // 1 Team Lead + 3 Team Members
-  const leadName = (document.getElementById('major-lead-name')?.value || document.getElementById('major-student-name')?.value || '').trim() || (currentUser?.name || 'Student Lead');
-  const leadId = (document.getElementById('major-lead-id')?.value || document.getElementById('major-student-id')?.value || '').trim() || (currentUser?.id || 'STU-' + Math.floor(1000 + Math.random() * 9000));
-  
-  const m1Name = (document.getElementById('major-member1-name')?.value || '').trim();
-  const m1Id = (document.getElementById('major-member1-id')?.value || '').trim();
-  const m2Name = (document.getElementById('major-member2-name')?.value || '').trim();
-  const m2Id = (document.getElementById('major-member2-id')?.value || '').trim();
-  const m3Name = (document.getElementById('major-member3-name')?.value || '').trim();
-  const m3Id = (document.getElementById('major-member3-id')?.value || '').trim();
+
+  const leadName = batchEntry.lead.name;
+  const leadId = batchEntry.lead.id;
+  const m1Name = batchEntry.members[0]?.name || '';
+  const m1Id = batchEntry.members[0]?.id || '';
+  const m2Name = batchEntry.members[1]?.name || '';
+  const m2Id = batchEntry.members[1]?.id || '';
+  const m3Name = batchEntry.members[2]?.name || '';
+  const m3Id = batchEntry.members[2]?.id || '';
 
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
   const guide = (document.getElementById('major-guide')?.value || '').trim() || 'Project Supervisor';
-  const group = (document.getElementById('major-group')?.value || '').trim();
-  const batchNumber = (document.getElementById('major-batch-select')?.value || '').trim();
   const section = (document.getElementById('major-section')?.value || 'Section A').trim();
+  const group = (document.getElementById('major-group')?.value || '').trim() || `Batch ${batchEntry.batch} (${section})`;
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
   const academicYear = getSelectedAcademicYears('major-ay');
   const year = getSelectedRadioValue('major-year', 'Year IV yr');
@@ -7751,10 +7744,6 @@ function initializeFormDefaults() {
       { id: 'mini-lead-id', val: sId },
       { id: 'mini-student-name', val: sName },
       { id: 'mini-student-id', val: sId },
-      { id: 'major-lead-name', val: sName },
-      { id: 'major-lead-id', val: sId },
-      { id: 'major-student-name', val: sName },
-      { id: 'major-student-id', val: sId },
       { id: 'internship-student-name', val: sName },
       { id: 'internship-student-id', val: sId },
       { id: 'internship-email', val: sEmail },

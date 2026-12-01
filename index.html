@@ -1798,14 +1798,14 @@
                 <div class="major-batch-selector-header">
                   <div>
                     <span class="major-stage-badge">IV Year • II Sem • Section A</span>
-                    <span class="major-batch-selector-title">Select Batch / Team (1 to 22) to Auto-Fill Lead &amp; Members</span>
+                    <span class="major-batch-selector-title">Select your Batch / Team (1 to 22)</span>
                   </div>
                 </div>
                 <div class="major-batch-controls-grid">
                   <div>
-                    <label class="form-label" for="major-batch-select">Select Batch / Team (1–22)</label>
-                    <select class="form-select" id="major-batch-select" onchange="selectMajorBatch(this.value)">
-                      <option value="">-- Select Batch (1 to 22) or Enter Manually Below --</option>
+                    <label class="form-label" for="major-batch-select">Select Batch / Team (1–22) <span style="color:#ef4444;">*</span></label>
+                    <select class="form-select" id="major-batch-select" onchange="selectMajorBatch(this.value)" required>
+                      <option value="">-- Select Batch (1 to 22) --</option>
                     </select>
                   </div>
                   <div>
@@ -1818,66 +1818,6 @@
                   </div>
                 </div>
                 <div id="major-batch-summary" class="major-batch-summary" style="display: none;"></div>
-              </div>
-
-              <!-- Team Lead -->
-              <div>
-                <label class="form-label" for="major-lead-name">
-                  <span class="team-role-pill lead-pill">👑 Team Lead</span> Full Name <span style="color:#ef4444;">*</span>
-                </label>
-                <input type="text" class="form-input" id="major-lead-name" placeholder="Enter Team Lead name" required />
-              </div>
-
-              <div>
-                <label class="form-label" for="major-lead-id">
-                  <span class="team-role-pill lead-pill">👑 Team Lead</span> Roll Number / Hall Ticket No <span style="color:#ef4444;">*</span>
-                </label>
-                <input type="text" class="form-input" id="major-lead-id" placeholder="e.g. 217R1A0589" required />
-              </div>
-
-              <!-- Team Member 1 -->
-              <div>
-                <label class="form-label" for="major-member1-name">
-                  <span class="team-role-pill member-pill">Team Member 1</span> Full Name
-                </label>
-                <input type="text" class="form-input" id="major-member1-name" placeholder="Enter Team Member 1 name" />
-              </div>
-
-              <div>
-                <label class="form-label" for="major-member1-id">
-                  <span class="team-role-pill member-pill">Team Member 1</span> Roll Number
-                </label>
-                <input type="text" class="form-input" id="major-member1-id" placeholder="e.g. 217R1A0590" />
-              </div>
-
-              <!-- Team Member 2 -->
-              <div>
-                <label class="form-label" for="major-member2-name">
-                  <span class="team-role-pill member-pill">Team Member 2</span> Full Name
-                </label>
-                <input type="text" class="form-input" id="major-member2-name" placeholder="Enter Team Member 2 name" />
-              </div>
-
-              <div>
-                <label class="form-label" for="major-member2-id">
-                  <span class="team-role-pill member-pill">Team Member 2</span> Roll Number
-                </label>
-                <input type="text" class="form-input" id="major-member2-id" placeholder="e.g. 217R1A0591" />
-              </div>
-
-              <!-- Team Member 3 -->
-              <div>
-                <label class="form-label" for="major-member3-name">
-                  <span class="team-role-pill member-pill">Team Member 3</span> Full Name
-                </label>
-                <input type="text" class="form-input" id="major-member3-name" placeholder="Enter Team Member 3 name" />
-              </div>
-
-              <div>
-                <label class="form-label" for="major-member3-id">
-                  <span class="team-role-pill member-pill">Team Member 3</span> Roll Number
-                </label>
-                <input type="text" class="form-input" id="major-member3-id" placeholder="e.g. 217R1A0592" />
               </div>
 
               <!-- Team Lead Email for receipt dispatch -->
@@ -7325,7 +7265,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=7.2.0"></script>
+  <script src="app.js?v=7.3.0"></script>
 
 </body>
 </html>
