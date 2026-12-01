@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=4.6.0">
+  <link rel="stylesheet" href="style.css?v=4.7.0">
 </head>
 <body>
 
@@ -6367,11 +6367,11 @@
             <span id="storage-status-label"><strong>3 Records Filed</strong> &bull; Auto-Saved</span>
           </div>
           <div class="storage-action-buttons">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="exportDataForExcel()" title="Download all filings as a modern universal Microsoft Excel spreadsheet (.xlsx)">
-              <span>📊 Download Excel (.xlsx)</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="exportDataForExcel()" title="Download all filings as a Microsoft Excel spreadsheet (.xlsx)">
+              <span>📊 Download Excel</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="printOfficialReport()" title="Print or Save as Official PDF Report">
-              <span>🖨️ Print / Save PDF</span>
+              <span>🖨️ Print PDF</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSettingsModal()" title="Configure Automated Email Service &amp; SMTP">
               <span>✉️ Email Settings</span>
@@ -6383,20 +6383,37 @@
         </div>
 
         <div class="vault-header">
-          <div class="search-wrapper">
-            <span class="search-icon">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </span>
-            <input type="text" class="search-input" id="vault-search" placeholder="Search by Student, Faculty, Roll No, or Title..." oninput="renderVault()">
+          <div class="vault-search-row">
+            <div class="search-wrapper">
+              <span class="search-icon">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input type="text" class="search-input" id="vault-search" placeholder="Search by Student, Faculty, Roll No, Subject, Criteria, or ID..." oninput="renderVault()">
+            </div>
+
+            <div class="vault-header-meta">
+              <span class="vault-count-badge" id="vault-filtered-count" title="Number of records matching the current filter">
+                <span class="storage-indicator-dot dot-active" style="width: 7px; height: 7px;"></span>
+                <span id="vault-count-text">990 Filings</span>
+              </span>
+              <button type="button" class="btn btn-secondary btn-sm" id="vault-clear-btn" onclick="clearVaultFilters()" style="display: none;" title="Reset search and dropdown filters">
+                <span>✕ Clear</span>
+              </button>
+            </div>
           </div>
 
           <div class="vault-filters">
-            <span class="vault-count-badge" id="vault-filtered-count" title="Number of records matching the current filter">
-              <span class="storage-indicator-dot dot-active" style="width: 7px; height: 7px;"></span>
-              <span id="vault-count-text">990 Filings</span>
-            </span>
+            <select class="filter-select" id="filter-criteria" onchange="handleVaultCriteriaChange(this.value)" oninput="handleVaultCriteriaChange(this.value)" title="Filter records by NAAC / Academic Criteria">
+              <option value="all">All Criteria (C1–C6)</option>
+              <option value="c1">Criteria 1: Curricular &amp; Stakeholder Feedback</option>
+              <option value="c2">Criteria 2: Teaching-Learning &amp; Projects</option>
+              <option value="c3">Criteria 3: Research, Innovation &amp; Events</option>
+              <option value="c4">Criteria 4: Infrastructure &amp; Facilities</option>
+              <option value="c5">Criteria 5: Student Support &amp; Internships</option>
+              <option value="c6">Criteria 6: Governance, Admin &amp; FDP</option>
+            </select>
 
-            <select class="filter-select" id="filter-category" onchange="handleVaultCategoryChange(this.value)" oninput="handleVaultCategoryChange(this.value)" title="Filter records by category">
+            <select class="filter-select" id="filter-category" onchange="handleVaultCategoryChange(this.value)" oninput="handleVaultCategoryChange(this.value)" title="Filter records by form category">
               <option value="all">All Categories</option>
               <option value="feedback">Feedback Reports</option>
               <option value="mini">Mini Projects</option>
@@ -6427,20 +6444,19 @@
 
         <!-- Table View -->
         <div class="table-scroll-hint">
-          <span>↔ Swipe horizontally to view full table details and action buttons</span>
+          <span>↔ Swipe horizontally if needed to view all columns</span>
         </div>
         <div class="table-card">
           <table class="vault-table">
             <thead>
               <tr>
-                <th style="width: 95px;">Filing ID</th>
-                <th>Filing Title</th>
-                <th style="width: 130px;">Category</th>
-                <th>Filer Details</th>
-                <th style="width: 105px;">Filing Date</th>
-                <th style="width: 155px;">Attached File</th>
-                <th style="width: 110px;">Status</th>
-                <th style="min-width: 200px; text-align: center;">Actions</th>
+                <th style="width: 145px;">Filing ID &amp; Date</th>
+                <th>Form Title &amp; Criteria Filled</th>
+                <th style="width: 128px;">Category</th>
+                <th style="width: 170px;">Filer Details</th>
+                <th style="width: 135px;">Document</th>
+                <th style="width: 105px;">Status</th>
+                <th style="width: 170px; text-align: right;">Actions</th>
               </tr>
             </thead>
             <tbody id="vault-table-body">
@@ -6517,6 +6533,11 @@
           <div class="detail-item-full">
             <div class="detail-label">Filing Title</div>
             <div class="detail-val" id="det-title" style="font-size: 1.1rem; font-weight: 700;">IoT System Design Proposal</div>
+          </div>
+
+          <div class="detail-item-full" id="det-criteria-box" style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: var(--border-radius-sm); padding: 10px 14px;">
+            <div class="detail-label" style="margin-bottom: 4px;">Form Purpose &amp; NAAC Criteria</div>
+            <div class="detail-val" id="det-criteria" style="font-size: 0.88rem; font-weight: 600;">NAAC Criteria 2 &amp; 3 &bull; Experiential Learning &amp; Projects</div>
           </div>
 
           <div>
@@ -7341,7 +7362,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.1.0"></script>
+  <script src="app.js?v=6.2.0"></script>
 
 </body>
 </html>
