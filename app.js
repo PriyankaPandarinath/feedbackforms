@@ -5604,7 +5604,27 @@ const MAJOR_STAGE_CONFIG = {
         label: 'Primary Research Domain',
         type: 'select',
         required: true,
-        options: ['AI & Machine Learning', 'Cloud Computing', 'Generative AI', 'Natural Language Processing (NLP)', 'Blockchain & Web3', 'Big Data Analytics', 'Cyber Security', 'Dark Patterns', 'Quantum Computing', 'Cryptography', 'IoT & Embedded Systems', 'Other']
+        options: [
+          'AI',
+          'ROBOTICS,AI',
+          'ANDROID',
+          'WEB AI',
+          'GEN AI,DATA SCIENCE ANALYTICS',
+          'AI,DL,OPEN CV',
+          'ML,CYBERSECURITY',
+          'DATA SCIENCE,AI',
+          'DATA SCIENCE',
+          'FULL STACK',
+          'ML,NEURAL NETWORKS',
+          'NLP,AGENTIC AI',
+          'WEB DEVELOPMENT',
+          'CYBER SECURITY',
+          'AI&ML',
+          'Cloud Computing',
+          'Blockchain & Web3',
+          'IoT & Embedded Systems',
+          'Other'
+        ]
       },
       {
         id: 'major-dyn-focus',
@@ -5894,35 +5914,60 @@ function handleMajorStageChange(stageVal) {
       `;
     }).join('');
   }
+
+  // Keep stage domain inputs synced if a batch is already selected
+  const selectedBatchNum = parseInt(document.getElementById('major-batch-select')?.value || '', 10);
+  if (selectedBatchNum) {
+    const activeEntry = MAJOR_PROJECT_BATCHES.find(b => b.batch === selectedBatchNum);
+    if (activeEntry) syncStageDomainInputs(activeEntry.domain);
+  }
 }
 window.handleMajorStageChange = handleMajorStageChange;
+
+function syncStageDomainInputs(domainVal) {
+  const cleanDomain = (domainVal || '').trim();
+  if (!cleanDomain) return;
+  const dynDomain = document.getElementById('major-dyn-domain');
+  if (dynDomain) {
+    if (dynDomain.tagName === 'SELECT' && dynDomain.options) {
+      const hasOpt = Array.from(dynDomain.options).some(o => o.value === cleanDomain);
+      if (hasOpt) dynDomain.value = cleanDomain;
+    } else {
+      dynDomain.value = cleanDomain;
+    }
+  }
+  const dynTechDomain = document.getElementById('major-dyn-tech-domain');
+  if (dynTechDomain && !dynTechDomain.value) {
+    dynTechDomain.value = cleanDomain;
+  }
+}
 
 // ==============================================================================
 // MAJOR PROJECT BATCHES / TEAMS DIRECTORY (IV YEAR • II SEM • SECTION A)
 // ==============================================================================
 const MAJOR_PROJECT_BATCHES = [
-  { batch: 1, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6729', name: 'CHETLA AKSHITHA' }, members: [{ id: '237Z1A6759', name: 'KOLIPAKA RADHIKA' }, { id: '237Z1A6757', name: 'KANUGANTI RUSHIKESH' }] },
-  { batch: 2, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6747', name: 'GUNDE THARUNI' }, members: [{ id: '237Z1A6746', name: 'GUNDAGANI HARIKA' }, { id: '237Z1A6733', name: 'DEVARSHETTI SAIVINITH' }] },
-  { batch: 3, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6719', name: 'BODE MYTHRI' }, members: [{ id: '237Z1A6723', name: 'BUTTI VIKRANTH' }, { id: '237Z1A6736', name: 'ENGILI SAI TEJA' }] },
-  { batch: 4, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6701', name: 'ABHISHEK KUMAR' }, members: [{ id: '237Z1A6712', name: 'ARUKALI ASHOK KUMAR' }, { id: '237Z1A6756', name: 'KANKARAIAH' }] },
-  { batch: 5, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6758', name: 'KALVALA PREETHI REDDY' }, members: [{ id: '237Z1A6706', name: 'ANKUSH' }, { id: '237Z1A6748', name: 'GURRAM SIDDHARTHA' }] },
-  { batch: 6, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6743', name: 'GOURINENI ANUSHA' }, members: [{ id: '237Z1A6739', name: 'GANDHAMOJU VIKAS CHARY' }, { id: '237Z1A6710', name: 'ARE HARSHITH' }] },
-  { batch: 7, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6744', name: 'GUDA ABHIJITH REDDY' }, members: [{ id: '237Z1A6731', name: 'DAGGULA SRIVASTHAV' }, { id: '237Z1A6724', name: 'C VIJAYENDRA' }] },
-  { batch: 8, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6765', name: 'LINGAMPELLY DHATHRIKA' }, members: [{ id: '237Z1A6702', name: 'ADAPA BHANU PAVITHRA' }, { id: '237Z1A6728', name: 'CHEPURI ABHIRAM' }] },
-  { batch: 9, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6717', name: 'BILLA SHASHANTH' }, members: [{ id: '237Z1A6768', name: 'MEDABOYINA SHIVA' }, { id: '237Z1A6703', name: 'ALETI SHIVA KUMAR' }] },
-  { batch: 10, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6751', name: 'JATOTH NAGESH' }, members: [{ id: '237Z1A6740', name: 'GARIMIDI PRATHAP' }, { id: '237Z1A6720', name: 'BOINI AKASH' }, { id: '237Z1A6707', name: 'ANNALDAS VIVEK' }] },
-  { batch: 11, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6730', name: 'CHINTAKINDI MOUNIKA' }, members: [{ id: '237Z1A6738', name: 'GAJULA PREETHI' }, { id: '237Z1A6705', name: 'AMARACHINTHA SANDHYA' }] },
-  { batch: 12, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6752', name: 'JULURI SARWANI' }, members: [{ id: '237Z1A6753', name: 'JUTTU VARSHITA' }, { id: '237Z1A6762', name: 'KUKUTAPU SAI RAM' }] },
-  { batch: 13, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6749', name: 'JAGARAPU HARIKA' }, members: [{ id: '237Z1A6761', name: 'KONTHAM DINESH' }, { id: '237Z1A6709', name: 'ARAGONDA KARTHIK' }] },
-  { batch: 14, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6754', name: 'K PRIYANKA' }, members: [{ id: '237Z1A6732', name: 'DANAM HARI KEERTHANA' }, { id: '237Z1A6760', name: 'KOLUPULA DEEKSHITHA' }] },
-  { batch: 15, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6767', name: 'MARAM ROHITH REDDY' }, members: [{ id: '237Z1A6721', name: 'BOLISHETTI PAVAN' }, { id: '237Z1A6766', name: 'MADASU HITHAISHI VARDAN' }] },
-  { batch: 16, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6763', name: 'LANGARI SATWIKA' }, members: [{ id: '237Z1A6745', name: 'GUNDA SOUMYA' }, { id: '237Z1A6704', name: 'ALLI SANJAY VARDHAN REDDY' }] },
-  { batch: 17, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6713', name: 'AVULA PRANATHI' }, members: [{ id: '237Z1A6727', name: 'CHAPPALA RAJESH' }, { id: '237Z1A6716', name: 'BEGARI POOJITHA' }] },
-  { batch: 18, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6722', name: 'BOMMAGOUNI ANSHU' }, members: [{ id: '237Z1A6737', name: 'ETIKALA AKASH' }, { id: '237Z1A6764', name: 'LINGALA SAHITHI' }] },
-  { batch: 19, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6734', name: 'DIVYA DASARI' }, members: [{ id: '237Z1A6725', name: 'CHAGANTI MANEESH' }, { id: '237Z1A6726', name: 'CHALLA ANVESH' }] },
-  { batch: 20, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6769', name: 'MIRIYANAM KRUTHIKA' }, members: [{ id: '237Z1A6718', name: 'BISSA GOPI' }, { id: '237Z1A6735', name: 'EDARA PRATHEEK' }] },
-  { batch: 21, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6741', name: 'GARREPALLY LAXMI PRASANNA' }, members: [{ id: '237Z1A6742', name: 'GOURAVELLY MAHITHA' }, { id: '237Z1A6715', name: 'BANDELA BHARGAVI' }] },
-  { batch: 22, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6750', name: 'JAKKULA NAVEENKUMAR' }, members: [{ id: '237Z1A6708', name: 'APPIDI ASHOK REDDY' }, { id: '237Z1A6714', name: 'BALIVADA SAI KIRAN' }] }
+  { batch: 1, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', guide: 'Mrs.V.INDRANI', lead: { id: '237Z1A6729', name: 'CHETLA AKSHITHA' }, members: [{ id: '237Z1A6759', name: 'KOLIPAKA RADHIKA' }, { id: '237Z1A6757', name: 'KANUGANTI RUSHIKESH' }] },
+  { batch: 2, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ROBOTICS,AI', guide: 'P.SRINIVAS', lead: { id: '237Z1A6747', name: 'GUNDE THARUNI' }, members: [{ id: '237Z1A6746', name: 'GUNDAGANI HARIKA' }, { id: '237Z1A6733', name: 'DEVARSHETTI SAIVINITH' }] },
+  { batch: 3, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', guide: 'Mrs.K.NANDHINI', lead: { id: '237Z1A6719', name: 'BODE MYTHRI' }, members: [{ id: '237Z1A6723', name: 'BUTTI VIKRANTH' }, { id: '237Z1A6736', name: 'ENGILI SAI TEJA' }] },
+  { batch: 4, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: '', guide: 'Mrs.B.LAKSHMI', lead: { id: '237Z1A6701', name: 'ABHISHEK KUMAR' }, members: [{ id: '237Z1A6712', name: 'ARUKALI ASHOK KUMAR' }, { id: '237Z1A6756', name: 'KANKARAIAH' }] },
+  { batch: 5, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ANDROID', guide: 'Mrs.B.RAJANI', lead: { id: '237Z1A6758', name: 'KALVALA PREETHI REDDY' }, members: [{ id: '237Z1A6706', name: 'ANKUSH' }, { id: '237Z1A6748', name: 'GURRAM SIDDHARTHA' }] },
+  { batch: 6, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'WEB AI', guide: 'Mrs.P.PRIYANKA', lead: { id: '237Z1A6743', name: 'GOURINENI ANUSHA' }, members: [{ id: '237Z1A6739', name: 'GANDHAMOJU VIKAS CHARY' }, { id: '237Z1A6710', name: 'ARE HARSHITH' }] },
+  { batch: 7, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', guide: 'Mr.N.VINAY SAGAR', lead: { id: '237Z1A6744', name: 'GUDA ABHIJITH REDDY' }, members: [{ id: '237Z1A6731', name: 'DAGGULA SRIVASTHAV' }, { id: '237Z1A6724', name: 'C VIJAYENDRA' }] },
+  { batch: 8, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'GEN AI,DATA SCIENCE ANALYTICS', guide: 'Mrs.G.SRI RAMYA', lead: { id: '237Z1A6765', name: 'LINGAMPELLY DHATHRIKA' }, members: [{ id: '237Z1A6702', name: 'ADAPA BHANU PAVITHRA' }, { id: '237Z1A6728', name: 'CHEPURI ABHIRAM' }] },
+  { batch: 9, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI,DL,OPEN CV', guide: 'Mrs.T.SPOORTHI REDDY', lead: { id: '237Z1A6717', name: 'BILLA SHASHANTH' }, members: [{ id: '237Z1A6768', name: 'MEDABOYINA SHIVA' }, { id: '237Z1A6703', name: 'ALETI SHIVA KUMAR' }] },
+  { batch: 10, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ML,CYBERSECURITY', guide: 'Mr.MANOJ KUMAR', lead: { id: '237Z1A6751', name: 'JATOTH NAGESH' }, members: [{ id: '237Z1A6740', name: 'GARIMIDI PRATHAP' }, { id: '237Z1A6720', name: 'BOINI AKASH' }, { id: '237Z1A6707', name: 'ANNALDAS VIVEK' }] },
+  { batch: 11, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'DATA SCIENCE,AI', guide: 'Mrs.M.POOJA', lead: { id: '237Z1A6730', name: 'CHINTAKINDI MOUNIKA' }, members: [{ id: '237Z1A6738', name: 'GAJULA PREETHI' }, { id: '237Z1A6705', name: 'AMARACHINTHA SANDHYA' }] },
+  { batch: 12, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'DATA SCIENCE', guide: 'Mrs.N.NETRA', lead: { id: '237Z1A6752', name: 'JULURI SARWANI' }, members: [{ id: '237Z1A6753', name: 'JUTTU VARSHITA' }, { id: '237Z1A6762', name: 'KUKUTAPU SAI RAM' }] },
+  { batch: 13, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'FULL STACK', guide: 'Mrs.D.SRIVANI', lead: { id: '237Z1A6749', name: 'JAGARAPU HARIKA' }, members: [{ id: '237Z1A6761', name: 'KONTHAM DINESH' }, { id: '237Z1A6709', name: 'ARAGONDA KARTHIK' }] },
+  { batch: 14, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ML,NEURAL NETWORKS', guide: 'Mrs.G.JYOTHI', lead: { id: '237Z1A6754', name: 'K PRIYANKA' }, members: [{ id: '237Z1A6732', name: 'DANAM HARI KEERTHANA' }, { id: '237Z1A6760', name: 'KOLUPULA DEEKSHITHA' }] },
+  { batch: 15, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'NLP,AGENTIC AI', guide: 'Mrs.P.PRIYANKA', lead: { id: '237Z1A6767', name: 'MARAM ROHITH REDDY' }, members: [{ id: '237Z1A6721', name: 'BOLISHETTI PAVAN' }, { id: '237Z1A6766', name: 'MADASU HITHAISHI VARDAN' }] },
+  { batch: 16, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: '', guide: 'Mrs.S.SANDHYARANI', lead: { id: '237Z1A6763', name: 'LANGARI SATWIKA' }, members: [{ id: '237Z1A6745', name: 'GUNDA SOUMYA' }, { id: '237Z1A6704', name: 'ALLI SANJAY VARDHAN REDDY' }] },
+  { batch: 17, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', guide: 'Ms.N.SUJANA', lead: { id: '237Z1A6713', name: 'AVULA PRANATHI' }, members: [{ id: '237Z1A6727', name: 'CHAPPALA RAJESH' }, { id: '237Z1A6716', name: 'BEGARI POOJITHA' }] },
+  { batch: 18, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'WEB DEVELOPMENT', guide: 'Mr.R.LAVANYA', lead: { id: '237Z1A6722', name: 'BOMMAGOUNI ANSHU' }, members: [{ id: '237Z1A6737', name: 'ETIKALA AKASH' }, { id: '237Z1A6764', name: 'LINGALA SAHITHI' }] },
+  { batch: 19, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', guide: 'Mrs.G.SRIRAMYA', lead: { id: '237Z1A6734', name: 'DIVYA DASARI' }, members: [{ id: '237Z1A6725', name: 'CHAGANTI MANEESH' }, { id: '237Z1A6726', name: 'CHALLA ANVESH' }] },
+  { batch: 20, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'CYBER SECURITY', guide: 'Mrs.B.RAJANI', lead: { id: '237Z1A6769', name: 'MIRIYANAM KRUTHIKA' }, members: [{ id: '237Z1A6718', name: 'BISSA GOPI' }, { id: '237Z1A6735', name: 'EDARA PRATHEEK' }] },
+  { batch: 21, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI&ML', guide: 'Mrs.D.ARUNDATHI', lead: { id: '237Z1A6741', name: 'GARREPALLY LAXMI PRASANNA' }, members: [{ id: '237Z1A6742', name: 'GOURAVELLY MAHITHA' }, { id: '237Z1A6715', name: 'BANDELA BHARGAVI' }] },
+  { batch: 22, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI&ML', guide: 'Mr.N.VINAY SAGAR', lead: { id: '237Z1A6750', name: 'JAKKULA NAVEENKUMAR' }, members: [{ id: '237Z1A6708', name: 'APPIDI ASHOK REDDY' }, { id: '237Z1A6714', name: 'BALIVADA SAI KIRAN' }] }
 ];
 
 function setRadioSelectionAndCard(name, value) {
@@ -5940,8 +5985,8 @@ function initMajorBatchSelector() {
   if (sel) {
     sel.innerHTML = '<option value="">-- Select Batch (1 to 22) --</option>' +
       MAJOR_PROJECT_BATCHES.map(b => {
-        const count = 1 + b.members.length;
-        return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)}) • ${count} Students</option>`;
+        const domainTag = b.domain ? ` [${b.domain}]` : '';
+        return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)}${escapeHtml(domainTag)} &bull; Guide: ${escapeHtml(b.guide)}</option>`;
       }).join('');
   }
 }
@@ -5951,6 +5996,8 @@ function renderMajorBatchSummaryCard(entry, activeSec) {
   const summaryEl = document.getElementById('major-batch-summary');
   if (!summaryEl || !entry) return;
   const totalMembers = 1 + entry.members.length;
+  const domainText = entry.domain ? escapeHtml(entry.domain) : 'Pending / To Be Finalized';
+  const domainClass = entry.domain ? 'major-roster-domain' : 'major-roster-domain is-pending';
   const cards = [
     { role: '👑 Team Lead', name: entry.lead.name, id: entry.lead.id, isLead: true },
     ...entry.members.map((m, idx) => ({
@@ -5975,6 +6022,10 @@ function renderMajorBatchSummaryCard(entry, activeSec) {
         <span class="major-roster-count">${totalMembers} Students</span>
       </div>
       <span class="major-roster-meta">IV Year &bull; II Sem &bull; ${escapeHtml(activeSec)}</span>
+    </div>
+    <div class="major-roster-details-row">
+      <div class="${domainClass}"><span class="roster-detail-label">Domain:</span> <strong>${domainText}</strong></div>
+      <div class="major-roster-guide"><span class="roster-detail-label">Guide:</span> <strong>${escapeHtml(entry.guide)}</strong></div>
     </div>
     <div class="major-roster-grid">${cards}</div>
   `;
@@ -6004,13 +6055,25 @@ function selectMajorBatch(batchVal) {
 
   const groupEl = document.getElementById('major-group');
   if (groupEl) groupEl.value = `Batch ${entry.batch} (${activeSec})`;
+
+  const guideEl = document.getElementById('major-guide');
+  if (guideEl) guideEl.value = entry.guide || '';
+
+  const domainEl = document.getElementById('major-domain');
+  if (domainEl) {
+    domainEl.value = entry.domain || '';
+    domainEl.placeholder = entry.domain ? '' : 'Domain pending — enter domain for this batch';
+  }
+
   setRadioSelectionAndCard('major-year', entry.year || 'Year IV yr');
   setRadioSelectionAndCard('major-sem', entry.semester || 'Sem II');
 
+  syncStageDomainInputs(entry.domain);
   renderMajorBatchSummaryCard(entry, activeSec);
 
   if (typeof showLiveToast === 'function') {
-    showLiveToast(`Batch ${entry.batch} Loaded`, `${entry.lead.name} + ${entry.members.length} members (${activeSec})`, '👥');
+    const domLabel = entry.domain ? ` • ${entry.domain}` : '';
+    showLiveToast(`Batch ${entry.batch} Loaded`, `${entry.lead.name} | Guide: ${entry.guide}${domLabel}`, '👥');
   }
 }
 window.selectMajorBatch = selectMajorBatch;
@@ -6103,7 +6166,8 @@ function submitMajorProject(e) {
   const m3Id = batchEntry.members[2]?.id || '';
 
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
-  const guide = (document.getElementById('major-guide')?.value || '').trim() || 'Project Supervisor';
+  const guide = (document.getElementById('major-guide')?.value || '').trim() || batchEntry.guide || 'Project Supervisor';
+  const domain = (document.getElementById('major-domain')?.value || '').trim() || batchEntry.domain || '';
   const section = (document.getElementById('major-section')?.value || 'Section A').trim();
   const group = (document.getElementById('major-group')?.value || '').trim() || `Batch ${batchEntry.batch} (${section})`;
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
@@ -6153,6 +6217,8 @@ function submitMajorProject(e) {
     semester: semester,
     section: section,
     batchNumber: batchNumber,
+    domain: domain,
+    guide: guide,
     stageDetails: stageDetails,
     studentName: leadName,
     studentId: leadId,
@@ -6168,7 +6234,7 @@ function submitMajorProject(e) {
     date: today,
     status: 'pending',
     fileName: uploadedMajorName || 'major_project_filing.pdf',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Section: ${section} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Section: ${section} | Stage: ${subcategory} | Supervisor: ${guide}${domain ? ` | Domain: ${domain}` : ''}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
     reviewNotes: ''
   };
 

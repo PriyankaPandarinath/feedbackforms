@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=5.6.0">
+  <link rel="stylesheet" href="style.css?v=5.7.0">
 </head>
 <body>
 
@@ -1929,12 +1929,17 @@
 
               <div>
                 <label class="form-label" for="major-guide">Project Supervisor / Guide Name</label>
-                <input type="text" class="form-input" id="major-guide" placeholder="Enter Supervisor name" required />
+                <input type="text" class="form-input" id="major-guide" placeholder="Auto-filled from Batch or enter Guide name" required />
+              </div>
+
+              <div>
+                <label class="form-label" for="major-domain">Project Domain</label>
+                <input type="text" class="form-input" id="major-domain" placeholder="Auto-filled from Batch or enter domain (e.g. AI)" />
               </div>
 
               <div>
                 <label class="form-label" for="major-group">Group / Batch ID (Optional)</label>
-                <input type="text" class="form-input" id="major-group" placeholder="e.g. Group G-12 / Batch 4" />
+                <input type="text" class="form-input" id="major-group" placeholder="e.g. Batch 1 (Section A)" />
               </div>
 
               <div>
@@ -7265,7 +7270,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=7.3.0"></script>
+  <script src="app.js?v=7.4.0"></script>
 
 </body>
 </html>
