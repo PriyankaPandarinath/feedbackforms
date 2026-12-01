@@ -7654,6 +7654,26 @@ body.standalone-form-mode .student-portal-banner {
   color: #7dd3fc;
 }
 
+.major-roster-title-bar {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  margin-bottom: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+}
+
+.major-roster-title-bar.is-pending {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+}
+
 .major-roster-details-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -7788,6 +7808,18 @@ body.standalone-form-mode .student-portal-banner {
 }
 
 [data-theme="light"] .major-roster-domain.is-pending {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+[data-theme="light"] .major-roster-title-bar {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0c4a6e;
+}
+
+[data-theme="light"] .major-roster-title-bar.is-pending {
   background: #fffbeb;
   border-color: #fde68a;
   color: #92400e;
