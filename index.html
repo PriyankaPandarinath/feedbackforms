@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=4.8.0">
+  <link rel="stylesheet" href="style.css?v=4.9.0">
 </head>
 <body>
 
@@ -6382,16 +6382,13 @@
           </div>
         </div>
 
-        <!-- NAAC / Academic Criteria Overview Cards (Click to filter) -->
-        <div class="vault-criteria-strip" id="vault-criteria-strip" aria-label="Filter filings by NAAC Criteria"></div>
-
         <div class="vault-header">
           <div class="vault-search-row">
             <div class="search-wrapper">
               <span class="search-icon">
                 <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               </span>
-              <input type="text" class="search-input" id="vault-search" placeholder="Search by Student, Faculty, Roll No, Subject, Criteria, or ID..." oninput="renderVault()">
+              <input type="text" class="search-input" id="vault-search" placeholder="Search by Student, Faculty, Roll No, Subject, or Title..." oninput="renderVault()">
             </div>
 
             <div class="vault-header-meta">
@@ -6406,16 +6403,6 @@
           </div>
 
           <div class="vault-filters">
-            <select class="filter-select" id="filter-criteria" onchange="handleVaultCriteriaChange(this.value)" oninput="handleVaultCriteriaChange(this.value)" title="Filter records by NAAC / Academic Criteria">
-              <option value="all">All Criteria (C1–C6)</option>
-              <option value="c1">Criteria 1: Curricular &amp; Stakeholder Feedback</option>
-              <option value="c2">Criteria 2: Teaching-Learning &amp; Projects</option>
-              <option value="c3">Criteria 3: Research, Innovation &amp; Events</option>
-              <option value="c4">Criteria 4: Infrastructure &amp; Facilities</option>
-              <option value="c5">Criteria 5: Student Support &amp; Internships</option>
-              <option value="c6">Criteria 6: Governance, Admin &amp; FDP</option>
-            </select>
-
             <select class="filter-select" id="filter-category" onchange="handleVaultCategoryChange(this.value)" oninput="handleVaultCategoryChange(this.value)" title="Filter records by form category">
               <option value="all">All Categories</option>
               <option value="feedback">Feedback Reports</option>
@@ -6454,7 +6441,7 @@
             <thead>
               <tr>
                 <th style="width: 14%;">ID &amp; Date</th>
-                <th style="width: 32%;">Form Title &amp; Criteria Filled</th>
+                <th style="width: 32%;">Form Title &amp; Details</th>
                 <th style="width: 20%;">Category &amp; Filer</th>
                 <th style="width: 11%;">File</th>
                 <th style="width: 9%;">Status</th>
@@ -6535,11 +6522,6 @@
           <div class="detail-item-full">
             <div class="detail-label">Filing Title</div>
             <div class="detail-val" id="det-title" style="font-size: 1.1rem; font-weight: 700;">IoT System Design Proposal</div>
-          </div>
-
-          <div class="detail-item-full" id="det-criteria-box" style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: var(--border-radius-sm); padding: 10px 14px;">
-            <div class="detail-label" style="margin-bottom: 4px;">Form Purpose &amp; NAAC Criteria</div>
-            <div class="detail-val" id="det-criteria" style="font-size: 0.88rem; font-weight: 600;">NAAC Criteria 2 &amp; 3 &bull; Experiential Learning &amp; Projects</div>
           </div>
 
           <div>
@@ -7364,7 +7346,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.3.0"></script>
+  <script src="app.js?v=6.4.0"></script>
 
 </body>
 </html>

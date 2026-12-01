@@ -4327,108 +4327,7 @@ function updateVaultCategoryOptionCounts() {
   });
 }
 
-const CATEGORY_CRITERIA_MAP = {
-  feedback: {
-    keys: ['c1', 'c2'],
-    badge: 'Criteria 1 & 2',
-    purpose: 'Curricular Delivery & Teaching-Learning',
-    fullLabel: 'NAAC Criteria 1 & 2 • Curricular Delivery & Teaching-Learning Appraisal'
-  },
-  mini: {
-    keys: ['c2', 'c3'],
-    badge: 'Criteria 2 & 3',
-    purpose: 'Experiential Learning & Mini Project',
-    fullLabel: 'NAAC Criteria 2 & 3 • Experiential Learning & Project Innovation'
-  },
-  major: {
-    keys: ['c2', 'c3'],
-    badge: 'Criteria 2 & 3',
-    purpose: 'Capstone Major Project & Research',
-    fullLabel: 'NAAC Criteria 2 & 3 • Capstone Research & Project Outcomes'
-  },
-  internship: {
-    keys: ['c1', 'c5'],
-    badge: 'Criteria 1 & 5',
-    purpose: 'Field Project & Industry Internship',
-    fullLabel: 'NAAC Criteria 1 & 5 • Industry Internship & Student Progression'
-  },
-  hackathon: {
-    keys: ['c3', 'c5'],
-    badge: 'Criteria 3 & 5',
-    purpose: 'Innovation & Hackathon Participation',
-    fullLabel: 'NAAC Criteria 3 & 5 • Innovation Ecosystem & Student Achievement'
-  },
-  iv: {
-    keys: ['c1', 'c2'],
-    badge: 'Criteria 1 & 2',
-    purpose: 'Industrial Visit & Exposure',
-    fullLabel: 'NAAC Criteria 1 & 2 • Experiential Industry Exposure'
-  },
-  'guest-lecture': {
-    keys: ['c2', 'c3'],
-    badge: 'Criteria 2 & 3',
-    purpose: 'Expert Guest Lecture & Enrichment',
-    fullLabel: 'NAAC Criteria 2 & 3 • Expert Knowledge Enrichment'
-  },
-  workshop: {
-    keys: ['c2', 'c3'],
-    badge: 'Criteria 2 & 3',
-    purpose: 'Skill Development & Hands-On Workshop',
-    fullLabel: 'NAAC Criteria 2 & 3 • Technical Skill & Hands-On Training'
-  },
-  fdp: {
-    keys: ['c6'],
-    badge: 'Criteria 6',
-    purpose: 'Faculty Empowerment & FDP',
-    fullLabel: 'NAAC Criteria 6 • Faculty Empowerment & Professional Development'
-  },
-  facilities: {
-    keys: ['c4'],
-    badge: 'Criteria 4',
-    purpose: 'Infrastructure & Learning Resources',
-    fullLabel: 'NAAC Criteria 4 • Physical, Lab & Library Infrastructure'
-  },
-  admin: {
-    keys: ['c6'],
-    badge: 'Criteria 6',
-    purpose: 'Governance & Admin Support',
-    fullLabel: 'NAAC Criteria 6 • Institutional Governance & Administrative Services'
-  },
-  exit: {
-    keys: ['c2', 'c5'],
-    badge: 'Criteria 2 & 5',
-    purpose: 'Program Exit Survey (PO/PSO Attainment)',
-    fullLabel: 'NAAC Criteria 2 & 5 • Program Outcome Attainment & Progression'
-  },
-  alumni: {
-    keys: ['c1', 'c5'],
-    badge: 'Criteria 1 & 5',
-    purpose: 'Alumni Curriculum & Career Survey',
-    fullLabel: 'NAAC Criteria 1 & 5 • Alumni Feedback on Curriculum & Career Readiness'
-  },
-  employer: {
-    keys: ['c1', 'c2'],
-    badge: 'Criteria 1 & 2',
-    purpose: 'Employer Curriculum & Skill Survey',
-    fullLabel: 'NAAC Criteria 1 & 2 • Employer Assessment of Graduate Competency'
-  },
-  parents: {
-    keys: ['c1', 'c6'],
-    badge: 'Criteria 1 & 6',
-    purpose: 'Parent Stakeholder Satisfaction',
-    fullLabel: 'NAAC Criteria 1 & 6 • Parent Feedback on Academics & Governance'
-  }
-};
-
-function getFilingCriteriaInfo(item) {
-  const cat = (item && item.category ? item.category : 'feedback').toLowerCase();
-  const base = CATEGORY_CRITERIA_MAP[cat] || {
-    keys: ['c1'],
-    badge: 'Academic Criterion',
-    purpose: 'Departmental Academic Record',
-    fullLabel: 'Departmental Academic Filing Record'
-  };
-
+function getFilingSummarySubtitle(item) {
   const comments = String((item && item.comments) || '');
   const parts = [];
 
@@ -4462,7 +4361,6 @@ function getFilingCriteriaInfo(item) {
     }
   }
 
-  // Extract parameter scores (e.g., P1: 4/5, P2: 5/5 or L1: 4/5...)
   const scoreMatches = comments.match(/\b([PL]\d+)\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*5/gi);
   if (scoreMatches && scoreMatches.length > 0) {
     const vals = scoreMatches.map(m => parseFloat(m.split(':')[1]));
@@ -4483,38 +4381,8 @@ function getFilingCriteriaInfo(item) {
     parts.push(item.academicYear.trim());
   }
 
-  return {
-    keys: base.keys,
-    badge: base.badge,
-    purpose: base.purpose,
-    fullLabel: base.fullLabel,
-    filledSummary: parts.filter(Boolean).slice(0, 4).join(' • ') || (item.subcategory || base.purpose)
-  };
+  return parts.filter(Boolean).slice(0, 4).join(' • ') || (item && item.subcategory) || '';
 }
-
-function handleVaultCriteriaChange(val) {
-  const critInput = document.getElementById('filter-criteria');
-  if (critInput && critInput.value !== val) {
-    critInput.value = val;
-  }
-  renderVault();
-
-  const critLabels = {
-    all: 'All Criteria (C1–C6)',
-    c1: 'Criteria 1: Curricular & Stakeholder Feedback',
-    c2: 'Criteria 2: Teaching-Learning & Projects',
-    c3: 'Criteria 3: Research, Innovation & Events',
-    c4: 'Criteria 4: Infrastructure & Facilities',
-    c5: 'Criteria 5: Student Support & Internships',
-    c6: 'Criteria 6: Governance, Admin & FDP'
-  };
-  const activeFilings = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
-  const c = val === 'all'
-    ? activeFilings.length
-    : activeFilings.filter(f => getFilingCriteriaInfo(f).keys.includes(val)).length;
-  showLiveToast('Criteria Filter Applied', `${critLabels[val] || val}: ${c} ${c === 1 ? 'record' : 'records'}`, '📋');
-}
-window.handleVaultCriteriaChange = handleVaultCriteriaChange;
 
 // Global handler for Category Filter dropdown changes
 function handleVaultCategoryChange(val) {
@@ -4548,52 +4416,16 @@ function handleVaultCategoryChange(val) {
 }
 window.handleVaultCategoryChange = handleVaultCategoryChange;
 
-function renderVaultCriteriaStrip(activeFilings, activeCriteria) {
-  const strip = document.getElementById('vault-criteria-strip');
-  if (!strip) return;
-
-  const cards = [
-    { key: 'all', code: 'All Forms', title: 'All Criteria', forms: 'All 15 form categories' },
-    { key: 'c1', code: 'Criteria 1', title: 'Curricular Aspects', forms: 'Feedback, Alumni, Employer, IV, Parents' },
-    { key: 'c2', code: 'Criteria 2', title: 'Teaching & Evaluation', forms: 'Faculty Feedback, Projects, Workshops, Exit' },
-    { key: 'c3', code: 'Criteria 3', title: 'Research & Innovation', forms: 'Mini/Major Projects, Hackathons, Guest Lec.' },
-    { key: 'c4', code: 'Criteria 4', title: 'Infrastructure', forms: 'Labs, Library & Campus Facilities' },
-    { key: 'c5', code: 'Criteria 5', title: 'Student Progression', forms: 'Internships, Hackathons, Exit, Alumni' },
-    { key: 'c6', code: 'Criteria 6', title: 'Governance & FDP', forms: 'FDP Appraisal, Administration, Parents' }
-  ];
-
-  const counts = { all: activeFilings.length, c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6: 0 };
-  activeFilings.forEach(item => {
-    const info = getFilingCriteriaInfo(item);
-    info.keys.forEach(k => {
-      if (counts[k] !== undefined) counts[k] += 1;
-    });
-  });
-
-  strip.innerHTML = cards.map(c => `
-    <button type="button" class="vault-criteria-card ${activeCriteria === c.key ? 'active' : ''}" onclick="handleVaultCriteriaChange('${c.key}')" title="Filter by ${escapeHtml(c.code)}: ${escapeHtml(c.title)}">
-      <div class="vault-criteria-card-top">
-        <span class="vault-criteria-card-code">${escapeHtml(c.code)}</span>
-        <span class="vault-criteria-card-count">${counts[c.key]}</span>
-      </div>
-      <div class="vault-criteria-card-title">${escapeHtml(c.title)}</div>
-      <div class="vault-criteria-card-forms">${escapeHtml(c.forms)}</div>
-    </button>
-  `).join('');
-}
-
 // Filing Repository render, search and filters
 function renderVault() {
   const tbody = document.getElementById('vault-table-body');
   if (!tbody) return;
 
   const searchInput = document.getElementById('vault-search');
-  const critInput = document.getElementById('filter-criteria');
   const catInput = document.getElementById('filter-category');
   const statInput = document.getElementById('filter-status');
 
   const searchQuery = searchInput ? (searchInput.value || '').toLowerCase().trim() : '';
-  const criteriaFilter = critInput ? (critInput.value || 'all') : 'all';
   const categoryFilter = catInput ? (catInput.value || 'all') : 'all';
   const statusFilter = statInput ? (statInput.value || 'all') : 'all';
 
@@ -4614,21 +4446,15 @@ function renderVault() {
     state.filings = JSON.parse(JSON.stringify(INITIAL_FILINGS));
   }
 
-  // Update dynamic counts in category dropdown options & criteria strip
+  // Update dynamic counts in category dropdown options
   try {
     updateVaultCategoryOptionCounts();
   } catch (e) {}
 
-  const activeFilingsList = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
-  const activeTotal = activeFilingsList.length;
-
-  try {
-    renderVaultCriteriaStrip(activeFilingsList, criteriaFilter);
-  } catch (e) {}
+  const activeTotal = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete).length;
 
   const filtered = state.filings.filter(item => {
     if (!item) return false;
-    const criteriaInfo = getFilingCriteriaInfo(item);
     const title = (item.title || '').toLowerCase();
     const studentName = (item.studentName || '').toLowerCase();
     const studentId = (item.studentId || '').toLowerCase();
@@ -4637,7 +4463,6 @@ function renderVault() {
     const facultyName = (item.facultyName || '').toLowerCase();
     const subject = (item.subject || '').toLowerCase();
     const comments = (item.comments || '').toLowerCase();
-    const criteriaText = `${criteriaInfo.badge} ${criteriaInfo.purpose} ${criteriaInfo.filledSummary}`.toLowerCase();
 
     const matchesSearch = !searchQuery || 
                           title.includes(searchQuery) || 
@@ -4647,7 +4472,6 @@ function renderVault() {
                           facultyName.includes(searchQuery) ||
                           subject.includes(searchQuery) ||
                           comments.includes(searchQuery) ||
-                          criteriaText.includes(searchQuery) ||
                           id.includes(searchQuery);
     
     const isItemDeleted = Boolean(item.isDeleted || item.isdelete);
@@ -4658,14 +4482,13 @@ function renderVault() {
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
     }
 
-    const matchesCriteria = criteriaFilter === 'all' || criteriaInfo.keys.includes(criteriaFilter);
     const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
 
-    return matchesSearch && matchesCriteria && matchesCategory;
+    return matchesSearch && matchesCategory;
   });
 
   // Update live record counter badge & clear button in vault header
-  const isFiltered = Boolean(searchQuery || criteriaFilter !== 'all' || categoryFilter !== 'all' || statusFilter !== 'all');
+  const isFiltered = Boolean(searchQuery || categoryFilter !== 'all' || statusFilter !== 'all');
   const clearBtn = document.getElementById('vault-clear-btn');
   if (clearBtn) {
     clearBtn.style.display = isFiltered ? 'inline-flex' : 'none';
@@ -4696,7 +4519,7 @@ function renderVault() {
           <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">No matching filed records found.</div>
           ${isFiltered ? `
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
-              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', criteriaFilter !== 'all' ? `Criteria: ${escapeHtml(criteriaFilter.toUpperCase())}` : '', categoryFilter !== 'all' ? `Category: ${escapeHtml(categoryFilter)}` : '', statusFilter !== 'all' ? `Status: ${escapeHtml(statusFilter)}` : ''].filter(Boolean).join(' • ')}
+              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', categoryFilter !== 'all' ? `Category: ${escapeHtml(categoryFilter)}` : '', statusFilter !== 'all' ? `Status: ${escapeHtml(statusFilter)}` : ''].filter(Boolean).join(' • ')}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" onclick="clearVaultFilters()" style="margin: 0 auto; display: inline-flex;">
               <span>🔄 Clear Filters &amp; View All Filings</span>
@@ -4722,7 +4545,7 @@ function renderVault() {
       tr.style.opacity = '0.78';
       tr.style.background = 'rgba(239, 68, 68, 0.04)';
     }
-    const criteriaInfo = getFilingCriteriaInfo(item);
+    const filledSummary = getFilingSummarySubtitle(item);
     
     let categoryBadge = '';
     if (item.category === 'feedback') categoryBadge = `<span class="badge badge-feedback">Feedback</span>`;
@@ -4827,11 +4650,7 @@ function renderVault() {
       </td>
       <td class="vault-cell-title">
         <div class="vault-title-main">${escapeHtml(item.title)}</div>
-        <div class="vault-criteria-row" title="${escapeHtml(criteriaInfo.fullLabel)}">
-          <span class="vault-criteria-pill">${escapeHtml(criteriaInfo.badge)}</span>
-          <span class="vault-criteria-purpose">${escapeHtml(criteriaInfo.purpose)}</span>
-        </div>
-        <div class="vault-filled-summary">${escapeHtml(criteriaInfo.filledSummary)}</div>
+        <div class="vault-filled-summary">${escapeHtml(filledSummary)}</div>
       </td>
       <td class="vault-cell-category-filer">
         <div>${categoryBadge}</div>
@@ -4855,11 +4674,9 @@ function renderVault() {
 
 function clearVaultFilters() {
   const searchInput = document.getElementById('vault-search');
-  const critInput = document.getElementById('filter-criteria');
   const catInput = document.getElementById('filter-category');
   const statInput = document.getElementById('filter-status');
   if (searchInput) searchInput.value = '';
-  if (critInput) critInput.value = 'all';
   if (catInput) catInput.value = 'all';
   if (statInput) statInput.value = 'all';
   renderVault();
@@ -4874,14 +4691,9 @@ async function openDetailModal(id) {
   if (!item) return;
 
   activeModalItem = item;
-  const criteriaInfo = getFilingCriteriaInfo(item);
 
   document.getElementById('det-id').textContent = item.id;
   document.getElementById('det-title').textContent = item.title;
-  const detCritEl = document.getElementById('det-criteria');
-  if (detCritEl) {
-    detCritEl.textContent = `${criteriaInfo.fullLabel} (${criteriaInfo.filledSummary})`;
-  }
   document.getElementById('det-category').textContent = item.category.toUpperCase();
   document.getElementById('det-subcategory').textContent = item.subcategory;
   document.getElementById('det-student').textContent = `${item.studentName} (${item.studentId})`;
