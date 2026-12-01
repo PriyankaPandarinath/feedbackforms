@@ -4391,21 +4391,21 @@ const VAULT_CATEGORY_ORDER = [
 ];
 
 const VAULT_CATEGORY_META = {
-  mini: { label: 'Mini Project Filing', icon: '📁' },
-  major: { label: 'Major Project Filing', icon: '📚' },
-  feedback: { label: 'Faculty & Course Feedback', icon: '📝' },
-  internship: { label: 'Internship Feedback', icon: '💼' },
-  hackathon: { label: 'Hackathon Feedback', icon: '⚡' },
-  iv: { label: 'Industrial Visit Feedback', icon: '🚌' },
-  'guest-lecture': { label: 'Guest Lecture Feedback', icon: '🎙️' },
-  workshop: { label: 'Workshop Feedback', icon: '🛠️' },
-  fdp: { label: 'FDP Feedback (Faculty)', icon: '🎓' },
-  facilities: { label: 'Facilities Feedback', icon: '🏢' },
-  admin: { label: 'Administration Feedback', icon: '🏛️' },
-  exit: { label: "Graduate's Exit Survey", icon: '🎯' },
-  alumni: { label: 'Alumni Feedback', icon: '🎓' },
-  employer: { label: 'Employer Feedback', icon: '🤝' },
-  parents: { label: 'Parents Feedback', icon: '👨‍👩‍👧' }
+  mini: { label: 'Mini Project Filing', icon: '📁', group: 'Projects', desc: 'Synopsis, reviews & team project filings' },
+  major: { label: 'Major Project Filing', icon: '📚', group: 'Projects', desc: 'Final year capstone project reports' },
+  feedback: { label: 'Faculty & Course Feedback', icon: '📝', group: 'Academic', desc: 'Theory & lab faculty course appraisals' },
+  internship: { label: 'Internship Feedback', icon: '💼', group: 'Career', desc: 'Industry internship evaluations & logs' },
+  hackathon: { label: 'Hackathon Feedback', icon: '⚡', group: 'Events', desc: 'Coding & hackathon event feedback' },
+  iv: { label: 'Industrial Visit Feedback', icon: '🚌', group: 'Industry', desc: 'Industrial visit observations & reports' },
+  'guest-lecture': { label: 'Guest Lecture Feedback', icon: '🎙️', group: 'Events', desc: 'Expert speaker session evaluations' },
+  workshop: { label: 'Workshop Feedback', icon: '🛠️', group: 'Training', desc: 'Hands-on technical workshop ratings' },
+  fdp: { label: 'FDP Feedback (Faculty)', icon: '🎓', group: 'Faculty', desc: 'Faculty Development Programme appraisals' },
+  facilities: { label: 'Facilities Feedback', icon: '🏢', group: 'Campus', desc: 'Labs, library, Wi-Fi & campus infrastructure' },
+  admin: { label: 'Administration Feedback', icon: '🏛️', group: 'Campus', desc: 'Office, exam cell & student support' },
+  exit: { label: "Graduate's Exit Survey", icon: '🎯', group: 'Outcomes', desc: 'Final year program exit attainment survey' },
+  alumni: { label: 'Alumni Feedback', icon: '🎓', group: 'Stakeholder', desc: 'Alumni curriculum & career feedback' },
+  employer: { label: 'Employer Feedback', icon: '🤝', group: 'Stakeholder', desc: 'Recruiter & employer graduate ratings' },
+  parents: { label: 'Parents Feedback', icon: '👨‍👩‍👧', group: 'Stakeholder', desc: 'Parent satisfaction on academics & safety' }
 };
 
 const vaultCollapsedCategories = new Set();
@@ -4441,31 +4441,46 @@ function renderVaultCategoryStrip(activeFilings, activeCategory) {
     counts[cat] = (counts[cat] || 0) + 1;
   });
 
-  const nonZeroCats = VAULT_CATEGORY_ORDER.filter(cat => (counts[cat] || 0) > 0);
+  const orderedCats = [...VAULT_CATEGORY_ORDER];
   Object.keys(counts).forEach(cat => {
-    if (!nonZeroCats.includes(cat)) nonZeroCats.push(cat);
+    if (!orderedCats.includes(cat)) orderedCats.push(cat);
   });
 
-  const allPill = `
-    <button type="button" class="vault-cat-pill ${activeCategory === 'all' ? 'active' : ''}" onclick="handleVaultCategoryChange('all')">
-      <span class="vault-cat-pill-icon">📂</span>
-      <span class="vault-cat-pill-label">All Categories</span>
-      <span class="vault-cat-pill-count">${activeFilings.length}</span>
+  const cards = [
+    {
+      key: 'all',
+      tag: '📂 All Forms',
+      title: 'All Categories',
+      desc: 'View all project & feedback submissions',
+      count: activeFilings.length
+    },
+    ...orderedCats.map(cat => {
+      const meta = VAULT_CATEGORY_META[cat] || {
+        label: cat.toUpperCase(),
+        icon: '📄',
+        group: 'Category',
+        desc: 'Submitted departmental forms'
+      };
+      return {
+        key: cat,
+        tag: `${meta.icon} ${meta.group}`,
+        title: meta.label,
+        desc: meta.desc,
+        count: counts[cat] || 0
+      };
+    })
+  ];
+
+  strip.innerHTML = cards.map(c => `
+    <button type="button" class="vault-category-card ${activeCategory === c.key ? 'active' : ''} ${c.count === 0 && c.key !== 'all' ? 'is-empty' : ''}" onclick="handleVaultCategoryChange('${escapeHtml(c.key)}')" title="Show related forms in ${escapeHtml(c.title)}">
+      <div class="vault-category-card-top">
+        <span class="vault-category-card-tag">${c.tag}</span>
+        <span class="vault-category-card-count">${c.count}</span>
+      </div>
+      <div class="vault-category-card-title">${escapeHtml(c.title)}</div>
+      <div class="vault-category-card-desc">${escapeHtml(c.desc)}</div>
     </button>
-  `;
-
-  const catPills = nonZeroCats.map(cat => {
-    const meta = VAULT_CATEGORY_META[cat] || { label: cat.toUpperCase(), icon: '📄' };
-    return `
-      <button type="button" class="vault-cat-pill ${activeCategory === cat ? 'active' : ''}" onclick="handleVaultCategoryChange('${escapeHtml(cat)}')" title="Filter to ${escapeHtml(meta.label)}">
-        <span class="vault-cat-pill-icon">${meta.icon}</span>
-        <span class="vault-cat-pill-label">${escapeHtml(meta.label)}</span>
-        <span class="vault-cat-pill-count">${counts[cat] || 0}</span>
-      </button>
-    `;
-  }).join('');
-
-  strip.innerHTML = allPill + catPills;
+  `).join('');
 }
 
 // Global handler for Category Filter dropdown changes
@@ -4718,17 +4733,28 @@ function renderVault() {
   }
 
   if (filtered.length === 0) {
+    const activeCatMeta = categoryFilter !== 'all' ? VAULT_CATEGORY_META[categoryFilter] : null;
+    const portalTabId = categoryFilter !== 'all' ? `${categoryFilter}-portal` : '';
     tbody.innerHTML = `
       <tr>
         <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
-          <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">No matching filed records found.</div>
+          <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">
+            ${activeCatMeta ? `No submissions yet in ${escapeHtml(activeCatMeta.label)}.` : 'No matching filed records found.'}
+          </div>
           ${isFiltered ? `
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
-              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', categoryFilter !== 'all' ? `Category: ${escapeHtml(categoryFilter)}` : '', statusFilter !== 'all' ? `Status: ${escapeHtml(statusFilter)}` : ''].filter(Boolean).join(' • ')}
+              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', activeCatMeta ? `Category: ${escapeHtml(activeCatMeta.label)}` : '', statusFilter !== 'all' ? `Status: ${escapeHtml(statusFilter)}` : ''].filter(Boolean).join(' • ')}
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="clearVaultFilters()" style="margin: 0 auto; display: inline-flex;">
-              <span>🔄 Clear Filters &amp; View All Filings</span>
-            </button>
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+              ${activeCatMeta ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('${escapeHtml(portalTabId)}')">
+                  <span>${activeCatMeta.icon} Open ${escapeHtml(activeCatMeta.label)} Form</span>
+                </button>
+              ` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" onclick="clearVaultFilters()">
+                <span>🔄 View All Categories</span>
+              </button>
+            </div>
           ` : `
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">No submissions found in storage.</div>
             <button type="button" class="btn btn-secondary btn-sm" onclick="resetToSampleData()" style="margin: 0 auto; display: inline-flex;">

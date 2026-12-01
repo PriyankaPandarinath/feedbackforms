@@ -1488,77 +1488,111 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
   fill: none;
 }
 
-/* Category Quick-Filter Pills Bar */
+/* Category Section Cards Grid inside Filing Vault */
 .vault-category-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.vault-cat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
-  border-radius: 999px;
+.vault-category-card {
   background: var(--bg-card);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 600;
+  border-radius: var(--border-radius-md);
+  padding: 11px 13px;
   cursor: pointer;
   transition: var(--transition-smooth);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  position: relative;
+}
+
+.vault-category-card.is-empty {
+  opacity: 0.72;
+}
+
+.vault-category-card:hover {
+  opacity: 1;
+  border-color: rgba(192, 132, 252, 0.55);
+  background: var(--bg-card-hover);
+  transform: translateY(-2px);
+}
+
+.vault-category-card.active {
+  opacity: 1;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.45), rgba(99, 102, 241, 0.36));
+  border-color: #c084fc;
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.38);
+}
+
+.vault-category-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vault-category-card-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #d8b4fe;
   white-space: nowrap;
 }
 
-.vault-cat-pill:hover {
-  border-color: rgba(192, 132, 252, 0.55);
-  background: var(--bg-card-hover);
-  color: var(--text-primary);
-  transform: translateY(-1px);
-}
-
-.vault-cat-pill.active {
-  background: linear-gradient(135deg, #7c3aed, #6366f1);
-  border-color: rgba(216, 180, 254, 0.65);
+.vault-category-card.active .vault-category-card-tag {
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
 }
 
-.vault-cat-pill-icon {
-  font-size: 0.9rem;
-  line-height: 1;
-}
-
-.vault-cat-pill-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 0.7rem;
+.vault-category-card-count {
+  font-size: 0.72rem;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.14);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.22);
   color: #ffffff;
+  white-space: nowrap;
 }
 
-.vault-cat-pill:not(.active) .vault-cat-pill-count {
-  background: rgba(167, 139, 250, 0.2);
-  color: #e9d5ff;
+.vault-category-card.active .vault-category-card-count {
+  background: rgba(255, 255, 255, 0.22);
 }
 
-[data-theme="light"] .vault-cat-pill {
+.vault-category-card-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.vault-category-card-desc {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  line-height: 1.28;
+}
+
+[data-theme="light"] .vault-category-card {
   background: #ffffff;
   border-color: #dfe6ef;
-  color: #334155;
 }
 
-[data-theme="light"] .vault-cat-pill:not(.active) .vault-cat-pill-count {
+[data-theme="light"] .vault-category-card.active {
   background: #eff6ff;
+  border-color: #2563eb;
+}
+
+[data-theme="light"] .vault-category-card-tag {
+  color: #2563eb;
+}
+
+[data-theme="light"] .vault-category-card-count {
+  background: #dbeafe;
   color: #1d4ed8;
 }
 
@@ -3261,6 +3295,11 @@ body.menu-open {
     width: 100%;
   }
 
+  .vault-category-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
   .vault-table tr.vault-category-group-row,
   .vault-table tr.vault-show-more-row {
     display: block;
@@ -3493,6 +3532,11 @@ body.menu-open {
 
   .card-value {
     font-size: 1.7rem;
+  }
+
+  .vault-category-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
   }
 
   .vault-table tr.vault-category-group-row,
