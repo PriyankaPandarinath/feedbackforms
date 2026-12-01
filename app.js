@@ -4384,39 +4384,239 @@ function getFilingSummarySubtitle(item) {
   return parts.filter(Boolean).slice(0, 4).join(' • ') || (item && item.subcategory) || '';
 }
 
+const VAULT_CATEGORY_ORDER = [
+  'mini', 'major', 'feedback', 'internship', 'hackathon', 'iv',
+  'guest-lecture', 'workshop', 'fdp', 'facilities', 'admin',
+  'exit', 'alumni', 'employer', 'parents'
+];
+
+const VAULT_CATEGORY_META = {
+  mini: { label: 'Mini Project Filing', icon: '📁' },
+  major: { label: 'Major Project Filing', icon: '📚' },
+  feedback: { label: 'Faculty & Course Feedback', icon: '📝' },
+  internship: { label: 'Internship Feedback', icon: '💼' },
+  hackathon: { label: 'Hackathon Feedback', icon: '⚡' },
+  iv: { label: 'Industrial Visit Feedback', icon: '🚌' },
+  'guest-lecture': { label: 'Guest Lecture Feedback', icon: '🎙️' },
+  workshop: { label: 'Workshop Feedback', icon: '🛠️' },
+  fdp: { label: 'FDP Feedback (Faculty)', icon: '🎓' },
+  facilities: { label: 'Facilities Feedback', icon: '🏢' },
+  admin: { label: 'Administration Feedback', icon: '🏛️' },
+  exit: { label: "Graduate's Exit Survey", icon: '🎯' },
+  alumni: { label: 'Alumni Feedback', icon: '🎓' },
+  employer: { label: 'Employer Feedback', icon: '🤝' },
+  parents: { label: 'Parents Feedback', icon: '👨‍👩‍👧' }
+};
+
+const vaultCollapsedCategories = new Set();
+const vaultExpandedAllCategories = new Set();
+
+function toggleVaultCategoryGroup(catKey) {
+  if (vaultCollapsedCategories.has(catKey)) {
+    vaultCollapsedCategories.delete(catKey);
+  } else {
+    vaultCollapsedCategories.add(catKey);
+  }
+  renderVault();
+}
+window.toggleVaultCategoryGroup = toggleVaultCategoryGroup;
+
+function toggleShowAllInVaultCategory(catKey) {
+  if (vaultExpandedAllCategories.has(catKey)) {
+    vaultExpandedAllCategories.delete(catKey);
+  } else {
+    vaultExpandedAllCategories.add(catKey);
+  }
+  renderVault();
+}
+window.toggleShowAllInVaultCategory = toggleShowAllInVaultCategory;
+
+function renderVaultCategoryStrip(activeFilings, activeCategory) {
+  const strip = document.getElementById('vault-category-strip');
+  if (!strip) return;
+
+  const counts = {};
+  activeFilings.forEach(item => {
+    const cat = item && item.category ? item.category : 'feedback';
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+
+  const nonZeroCats = VAULT_CATEGORY_ORDER.filter(cat => (counts[cat] || 0) > 0);
+  Object.keys(counts).forEach(cat => {
+    if (!nonZeroCats.includes(cat)) nonZeroCats.push(cat);
+  });
+
+  const allPill = `
+    <button type="button" class="vault-cat-pill ${activeCategory === 'all' ? 'active' : ''}" onclick="handleVaultCategoryChange('all')">
+      <span class="vault-cat-pill-icon">📂</span>
+      <span class="vault-cat-pill-label">All Categories</span>
+      <span class="vault-cat-pill-count">${activeFilings.length}</span>
+    </button>
+  `;
+
+  const catPills = nonZeroCats.map(cat => {
+    const meta = VAULT_CATEGORY_META[cat] || { label: cat.toUpperCase(), icon: '📄' };
+    return `
+      <button type="button" class="vault-cat-pill ${activeCategory === cat ? 'active' : ''}" onclick="handleVaultCategoryChange('${escapeHtml(cat)}')" title="Filter to ${escapeHtml(meta.label)}">
+        <span class="vault-cat-pill-icon">${meta.icon}</span>
+        <span class="vault-cat-pill-label">${escapeHtml(meta.label)}</span>
+        <span class="vault-cat-pill-count">${counts[cat] || 0}</span>
+      </button>
+    `;
+  }).join('');
+
+  strip.innerHTML = allPill + catPills;
+}
+
 // Global handler for Category Filter dropdown changes
 function handleVaultCategoryChange(val) {
   const catInput = document.getElementById('filter-category');
   if (catInput && catInput.value !== val) {
     catInput.value = val;
   }
+  if (val !== 'all') {
+    vaultCollapsedCategories.delete(val);
+  }
   renderVault();
 
-  const catLabels = {
-    all: 'All Categories',
-    feedback: 'Feedback Reports',
-    mini: 'Mini Projects',
-    major: 'Major Projects',
-    alumni: 'Alumni Feedback',
-    employer: 'Employer Feedback',
-    facilities: 'Facilities Feedback',
-    admin: 'Administration Feedback',
-    exit: "Graduate's Exit Survey",
-    parents: 'Parents Feedback',
-    internship: 'Internship Feedback',
-    hackathon: 'Hackathon Feedback',
-    iv: 'Industrial Visit Feedback',
-    'guest-lecture': 'Guest Lecture Feedback',
-    workshop: 'Workshop Feedback',
-    fdp: 'Faculty Development Programme (FDP)'
-  };
+  const meta = VAULT_CATEGORY_META[val];
+  const label = val === 'all' ? 'All Categories' : (meta ? meta.label : val);
   const activeFilings = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
   const c = val === 'all' ? activeFilings.length : activeFilings.filter(f => f.category === val).length;
-  showLiveToast('Vault Filter Applied', `${catLabels[val] || val}: ${c} ${c === 1 ? 'record' : 'records'} found`, '📂');
+  showLiveToast('Vault Filter Applied', `${label}: ${c} ${c === 1 ? 'record' : 'records'} found`, meta ? meta.icon : '📂');
 }
 window.handleVaultCategoryChange = handleVaultCategoryChange;
 
-// Filing Repository render, search and filters
+function buildVaultRow(item) {
+  const tr = document.createElement('tr');
+  const isItemDeleted = Boolean(item.isDeleted || item.isdelete);
+  if (isItemDeleted) {
+    tr.style.opacity = '0.78';
+    tr.style.background = 'rgba(239, 68, 68, 0.04)';
+  }
+  const filledSummary = getFilingSummarySubtitle(item);
+
+  let categoryBadge = '';
+  if (item.category === 'feedback') categoryBadge = `<span class="badge badge-feedback">Feedback</span>`;
+  else if (item.category === 'mini') categoryBadge = `<span class="badge badge-mini">Mini Project</span>`;
+  else if (item.category === 'major') categoryBadge = `<span class="badge badge-major">Major Project</span>`;
+  else if (item.category === 'alumni') categoryBadge = `<span class="badge badge-alumni">Alumni Feedback</span>`;
+  else if (item.category === 'employer') categoryBadge = `<span class="badge badge-employer">Employer Feedback</span>`;
+  else if (item.category === 'facilities') categoryBadge = `<span class="badge badge-facilities">Facilities Feedback</span>`;
+  else if (item.category === 'admin') categoryBadge = `<span class="badge badge-admin">Administration Feedback</span>`;
+  else if (item.category === 'exit') categoryBadge = `<span class="badge badge-exit">Exit Survey</span>`;
+  else if (item.category === 'parents') categoryBadge = `<span class="badge badge-parents">Parents Feedback</span>`;
+  else if (item.category === 'internship') categoryBadge = `<span class="badge badge-internship">Internship</span>`;
+  else if (item.category === 'hackathon') categoryBadge = `<span class="badge badge-hackathon">Hackathon</span>`;
+  else if (item.category === 'iv') categoryBadge = `<span class="badge badge-iv">Industrial Visit</span>`;
+  else if (item.category === 'guest-lecture') categoryBadge = `<span class="badge badge-guest-lecture">Guest Lecture</span>`;
+  else if (item.category === 'workshop') categoryBadge = `<span class="badge badge-workshop">Workshop</span>`;
+  else if (item.category === 'fdp') categoryBadge = `<span class="badge badge-fdp">FDP</span>`;
+
+  let statusBadge = '';
+  if (isItemDeleted) {
+    statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); font-weight: 700;">isDeleted</span>`;
+  } else {
+    statusBadge = `<span class="badge badge-${item.status}">${item.status}</span>`;
+  }
+
+  let actionButtons = `
+    <button class="icon-btn" onclick="openDetailModal('${item.id}')" title="View Details">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button class="icon-btn" onclick="printOfficialReceipt('${item.id}')" title="Print Official Receipt" style="color: #60a5fa;">
+      <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+    </button>
+    <button class="icon-btn" onclick="downloadFilingAsPDF('${item.id}')" title="Download Document / Attachment" style="color: #34d399;">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    </button>
+  `;
+
+  const isAuthority = (currentUser && (currentUser.role === 'admin' || currentUser.role === 'coordinator')) || 
+                      state.currentRole === 'admin' || 
+                      state.currentRole === 'coordinator' ||
+                      !state.isStandalone;
+
+  if (isItemDeleted) {
+    actionButtons += `
+      <button class="icon-btn restore-action" onclick="restoreFiling('${item.id}')" title="Restore Record (Un-delete)" style="color: #34d399;">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+      </button>
+    `;
+  } else if (isAuthority) {
+    if (item.status === 'pending') {
+      actionButtons += `
+        <button class="icon-btn approve-action" onclick="openApprovalModal('${item.id}', true)" title="Approve Filing (Accept & Certify)">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </button>
+        <button class="icon-btn reject-action" onclick="openApprovalModal('${item.id}', false)" title="Reject / Request Improvement">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </button>
+      `;
+    } else if (item.status === 'approved') {
+      actionButtons += `
+        <button class="icon-btn reject-action" onclick="openApprovalModal('${item.id}', false)" title="Revoke Approval & Request Revision" style="color: #f87171;">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </button>
+      `;
+    } else if (item.status === 'rejected') {
+      actionButtons += `
+        <button class="icon-btn approve-action" onclick="openApprovalModal('${item.id}', true)" title="Re-evaluate & Approve Filing" style="color: #34d399;">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </button>
+      `;
+    }
+
+    actionButtons += `
+      <button class="icon-btn" onclick="deleteFiling('${item.id}')" title="Delete Filing Record (Soft Delete: isDeleted)" style="color: var(--color-rejected);">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+      </button>
+    `;
+  } else {
+    if (item.status === 'pending' || item.status === 'rejected') {
+      actionButtons += `
+        <button class="icon-btn" onclick="deleteFiling('${item.id}')" title="Delete Draft (Soft Delete: isDeleted)" style="color: var(--color-rejected);">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        </button>
+      `;
+    }
+  }
+
+  const fullFileName = item.fileName || (item.id + '_doc.pdf');
+
+  tr.innerHTML = `
+    <td class="vault-cell-id">
+      <div class="vault-id-text" title="${escapeHtml(item.id)}">${escapeHtml(item.id)}</div>
+      <div class="vault-id-meta">
+        <span class="vault-date-text">${escapeHtml(item.date || '')}</span>
+        <span class="vault-hash-chip" title="Cryptographically Sealed (SHA-256): ${escapeHtml(item.integrityHash || 'Verified Authentic')}">
+          <span class="vault-hash-dot"></span>
+          <span>SHA-256</span>
+        </span>
+      </div>
+    </td>
+    <td class="vault-cell-title">
+      <div class="vault-title-main">${escapeHtml(item.title)}</div>
+      <div class="vault-filled-summary">${escapeHtml(filledSummary)}</div>
+    </td>
+    <td class="vault-cell-category-filer">
+      <div>${categoryBadge}</div>
+      <div class="vault-filer-name" title="${escapeHtml(item.studentName)}">${escapeHtml(item.studentName)}</div>
+      <div class="vault-filer-id" title="${escapeHtml(item.studentId)}">${escapeHtml(item.studentId)}</div>
+    </td>
+    <td class="vault-cell-file">
+      <a href="javascript:void(0)" onclick="downloadFilingAsPDF('${item.id}')" title="Download ${escapeHtml(fullFileName)}" class="vault-file-link">
+        <span style="flex-shrink: 0;">📄</span>
+        <span class="vault-file-name">${escapeHtml(fullFileName)}</span>
+      </a>
+    </td>
+    <td class="vault-cell-status">${statusBadge}</td>
+    <td class="vault-cell-actions"><div class="action-btn-flex">${actionButtons}</div></td>
+  `;
+  return tr;
+}
+
+// Filing Repository render, search and filters (arranged by Category)
 function renderVault() {
   const tbody = document.getElementById('vault-table-body');
   if (!tbody) return;
@@ -4446,12 +4646,17 @@ function renderVault() {
     state.filings = JSON.parse(JSON.stringify(INITIAL_FILINGS));
   }
 
-  // Update dynamic counts in category dropdown options
+  // Update dynamic counts in category dropdown options & category strip
   try {
     updateVaultCategoryOptionCounts();
   } catch (e) {}
 
-  const activeTotal = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete).length;
+  const activeFilingsList = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
+  const activeTotal = activeFilingsList.length;
+
+  try {
+    renderVaultCategoryStrip(activeFilingsList, categoryFilter);
+  } catch (e) {}
 
   const filtered = state.filings.filter(item => {
     if (!item) return false;
@@ -4536,137 +4741,88 @@ function renderVault() {
     return;
   }
 
-  const fragment = document.createDocumentFragment();
-
+  // Group filtered records by category in canonical order
+  const groupsMap = {};
   filtered.forEach(item => {
-    const tr = document.createElement('tr');
-    const isItemDeleted = Boolean(item.isDeleted || item.isdelete);
-    if (isItemDeleted) {
-      tr.style.opacity = '0.78';
-      tr.style.background = 'rgba(239, 68, 68, 0.04)';
-    }
-    const filledSummary = getFilingSummarySubtitle(item);
-    
-    let categoryBadge = '';
-    if (item.category === 'feedback') categoryBadge = `<span class="badge badge-feedback">Feedback</span>`;
-    else if (item.category === 'mini') categoryBadge = `<span class="badge badge-mini">Mini Project</span>`;
-    else if (item.category === 'major') categoryBadge = `<span class="badge badge-major">Major Project</span>`;
-    else if (item.category === 'alumni') categoryBadge = `<span class="badge badge-alumni">Alumni Feedback</span>`;
-    else if (item.category === 'employer') categoryBadge = `<span class="badge badge-employer">Employer Feedback</span>`;
-    else if (item.category === 'facilities') categoryBadge = `<span class="badge badge-facilities">Facilities Feedback</span>`;
-    else if (item.category === 'admin') categoryBadge = `<span class="badge badge-admin">Administration Feedback</span>`;
-    else if (item.category === 'exit') categoryBadge = `<span class="badge badge-exit">Exit Survey</span>`;
-    else if (item.category === 'parents') categoryBadge = `<span class="badge badge-parents">Parents Feedback</span>`;
-    else if (item.category === 'internship') categoryBadge = `<span class="badge badge-internship">Internship</span>`;
-    else if (item.category === 'hackathon') categoryBadge = `<span class="badge badge-hackathon">Hackathon</span>`;
-    else if (item.category === 'iv') categoryBadge = `<span class="badge badge-iv">Industrial Visit</span>`;
-    else if (item.category === 'guest-lecture') categoryBadge = `<span class="badge badge-guest-lecture">Guest Lecture</span>`;
-    else if (item.category === 'workshop') categoryBadge = `<span class="badge badge-workshop">Workshop</span>`;
-    else if (item.category === 'fdp') categoryBadge = `<span class="badge badge-fdp">FDP</span>`;
+    const cat = item.category || 'feedback';
+    if (!groupsMap[cat]) groupsMap[cat] = [];
+    groupsMap[cat].push(item);
+  });
 
-    let statusBadge = '';
-    if (isItemDeleted) {
-      statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); font-weight: 700;">isDeleted</span>`;
-    } else {
-      statusBadge = `<span class="badge badge-${item.status}">${item.status}</span>`;
-    }
+  const orderedCats = VAULT_CATEGORY_ORDER.filter(cat => groupsMap[cat] && groupsMap[cat].length > 0);
+  Object.keys(groupsMap).forEach(cat => {
+    if (!orderedCats.includes(cat)) orderedCats.push(cat);
+  });
 
-    // Action column HTML based on role and status
-    let actionButtons = `
-      <button class="icon-btn" onclick="openDetailModal('${item.id}')" title="View Details">
-        <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-      <button class="icon-btn" onclick="printOfficialReceipt('${item.id}')" title="Print Official Receipt" style="color: #60a5fa;">
-        <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-      </button>
-      <button class="icon-btn" onclick="downloadFilingAsPDF('${item.id}')" title="Download Document / Attachment" style="color: #34d399;">
-        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      </button>
-    `;
+  const fragment = document.createDocumentFragment();
+  const OVERVIEW_LIMIT = 15;
 
-    const isAuthority = (currentUser && (currentUser.role === 'admin' || currentUser.role === 'coordinator')) || 
-                        state.currentRole === 'admin' || 
-                        state.currentRole === 'coordinator' ||
-                        !state.isStandalone;
+  orderedCats.forEach(catKey => {
+    const groupItems = groupsMap[catKey];
+    const meta = VAULT_CATEGORY_META[catKey] || { label: catKey.toUpperCase(), icon: '📄' };
+    const isCollapsed = vaultCollapsedCategories.has(catKey);
 
-    if (isItemDeleted) {
-      actionButtons += `
-        <button class="icon-btn restore-action" onclick="restoreFiling('${item.id}')" title="Restore Record (Un-delete)" style="color: #34d399;">
-          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-        </button>
-      `;
-    } else if (isAuthority) {
-      if (item.status === 'pending') {
-        actionButtons += `
-          <button class="icon-btn approve-action" onclick="openApprovalModal('${item.id}', true)" title="Approve Filing (Accept & Certify)">
-            <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    const pendingCount = groupItems.filter(x => x.status === 'pending' && !x.isDeleted && !x.isdelete).length;
+    const approvedCount = groupItems.filter(x => x.status === 'approved' && !x.isDeleted && !x.isdelete).length;
+    const statusParts = [];
+    if (pendingCount > 0) statusParts.push(`${pendingCount} Pending`);
+    if (approvedCount > 0) statusParts.push(`${approvedCount} Approved`);
+
+    // Category Group Header Row
+    const groupTr = document.createElement('tr');
+    groupTr.className = 'vault-category-group-row';
+    groupTr.innerHTML = `
+      <td colspan="6">
+        <div class="vault-group-header">
+          <button type="button" class="vault-group-toggle" onclick="toggleVaultCategoryGroup('${escapeHtml(catKey)}')" title="${isCollapsed ? 'Expand' : 'Collapse'} ${escapeHtml(meta.label)}">
+            <span class="vault-group-chevron">${isCollapsed ? '▸' : '▾'}</span>
+            <span class="vault-group-icon">${meta.icon}</span>
+            <span class="vault-group-title">${escapeHtml(meta.label)}</span>
+            <span class="vault-group-count">${groupItems.length} ${groupItems.length === 1 ? 'Record' : 'Records'}</span>
+            ${statusParts.length > 0 ? `<span class="vault-group-status-meta">${escapeHtml(statusParts.join(' • '))}</span>` : ''}
           </button>
-          <button class="icon-btn reject-action" onclick="openApprovalModal('${item.id}', false)" title="Reject / Request Improvement">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-          </button>
-        `;
-      } else if (item.status === 'approved') {
-        actionButtons += `
-          <button class="icon-btn reject-action" onclick="openApprovalModal('${item.id}', false)" title="Revoke Approval & Request Revision" style="color: #f87171;">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-          </button>
-        `;
-      } else if (item.status === 'rejected') {
-        actionButtons += `
-          <button class="icon-btn approve-action" onclick="openApprovalModal('${item.id}', true)" title="Re-evaluate & Approve Filing" style="color: #34d399;">
-            <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-          </button>
-        `;
-      }
-
-      actionButtons += `
-        <button class="icon-btn" onclick="deleteFiling('${item.id}')" title="Delete Filing Record (Soft Delete: isDeleted)" style="color: var(--color-rejected);">
-          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-        </button>
-      `;
-    } else {
-      // Student can delete drafts or pending filings
-      if (item.status === 'pending' || item.status === 'rejected') {
-        actionButtons += `
-          <button class="icon-btn" onclick="deleteFiling('${item.id}')" title="Delete Draft (Soft Delete: isDeleted)" style="color: var(--color-rejected);">
-            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-          </button>
-        `;
-      }
-    }
-
-    const fullFileName = item.fileName || (item.id + '_doc.pdf');
-
-    tr.innerHTML = `
-      <td class="vault-cell-id">
-        <div class="vault-id-text" title="${escapeHtml(item.id)}">${escapeHtml(item.id)}</div>
-        <div class="vault-id-meta">
-          <span class="vault-date-text">${escapeHtml(item.date || '')}</span>
-          <span class="vault-hash-chip" title="Cryptographically Sealed (SHA-256): ${escapeHtml(item.integrityHash || 'Verified Authentic')}">
-            <span class="vault-hash-dot"></span>
-            <span>SHA-256</span>
-          </span>
+          <div class="vault-group-actions">
+            ${categoryFilter === 'all' ? `
+              <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('${escapeHtml(catKey)}')">
+                <span>Filter Only</span>
+              </button>
+            ` : `
+              <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('all')">
+                <span>← All Categories</span>
+              </button>
+            `}
+          </div>
         </div>
       </td>
-      <td class="vault-cell-title">
-        <div class="vault-title-main">${escapeHtml(item.title)}</div>
-        <div class="vault-filled-summary">${escapeHtml(filledSummary)}</div>
-      </td>
-      <td class="vault-cell-category-filer">
-        <div>${categoryBadge}</div>
-        <div class="vault-filer-name" title="${escapeHtml(item.studentName)}">${escapeHtml(item.studentName)}</div>
-        <div class="vault-filer-id" title="${escapeHtml(item.studentId)}">${escapeHtml(item.studentId)}</div>
-      </td>
-      <td class="vault-cell-file">
-        <a href="javascript:void(0)" onclick="downloadFilingAsPDF('${item.id}')" title="Download ${escapeHtml(fullFileName)}" class="vault-file-link">
-          <span style="flex-shrink: 0;">📄</span>
-          <span class="vault-file-name">${escapeHtml(fullFileName)}</span>
-        </a>
-      </td>
-      <td class="vault-cell-status">${statusBadge}</td>
-      <td class="vault-cell-actions"><div class="action-btn-flex">${actionButtons}</div></td>
     `;
-    fragment.appendChild(tr);
+    fragment.appendChild(groupTr);
+
+    if (isCollapsed) return;
+
+    const shouldCap = (categoryFilter === 'all' && !searchQuery && !vaultExpandedAllCategories.has(catKey) && groupItems.length > OVERVIEW_LIMIT);
+    const itemsToRender = shouldCap ? groupItems.slice(0, OVERVIEW_LIMIT) : groupItems;
+
+    itemsToRender.forEach(item => {
+      fragment.appendChild(buildVaultRow(item));
+    });
+
+    if (groupItems.length > OVERVIEW_LIMIT && categoryFilter === 'all' && !searchQuery) {
+      const remaining = groupItems.length - OVERVIEW_LIMIT;
+      const moreTr = document.createElement('tr');
+      moreTr.className = 'vault-show-more-row';
+      moreTr.innerHTML = `
+        <td colspan="6">
+          <div class="vault-show-more-wrap">
+            <button type="button" class="vault-show-more-btn" onclick="toggleShowAllInVaultCategory('${escapeHtml(catKey)}')">
+              ${vaultExpandedAllCategories.has(catKey)
+                ? `▲ Show fewer ${escapeHtml(meta.label)} records (Top ${OVERVIEW_LIMIT})`
+                : `▾ Show all ${groupItems.length} ${escapeHtml(meta.label)} records (+${remaining} more)`}
+            </button>
+          </div>
+        </td>
+      `;
+      fragment.appendChild(moreTr);
+    }
   });
 
   tbody.appendChild(fragment);
