@@ -360,6 +360,7 @@
 [data-theme="light"] .login-portal-title {
   background: none !important;
   -webkit-background-clip: unset !important;
+  background-clip: unset !important;
   -webkit-text-fill-color: #0f172a !important;
   color: #0f172a !important;
 }
@@ -970,6 +971,7 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
   margin-bottom: 6px;
   background: linear-gradient(to right, #ffffff, #94a3b8);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   font-weight: 700;
   word-break: break-word;
@@ -1025,9 +1027,6 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
 
 @media (max-width: 1024px) {
   .dashboard-bento-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -4238,6 +4237,7 @@ body.menu-open {
   font-weight: 800;
   background: linear-gradient(to right, #ffffff, #94a3b8);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   margin: 8px 0 4px 0;
   letter-spacing: -0.5px;
@@ -4759,8 +4759,6 @@ body.menu-open {
   transform: translateY(-2px);
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
   box-shadow: 0 8px 25px rgba(124, 58, 237, 0.6);
-}
-  box-shadow: 0 12px 30px rgba(99, 102, 241, 0.5);
   filter: brightness(1.08);
 }
 
