@@ -5601,36 +5601,13 @@ function submitMajorProject(e) {
   const m3Id = (document.getElementById('major-member3-id')?.value || '').trim();
 
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
-  const subcategory = (document.getElementById('major-subcategory')?.value || '').trim() || 'Phase 1 Report';
+  const subcategory = (document.getElementById('major-subcategory')?.value || '').trim() || '1: Domain Selection';
   const guide = (document.getElementById('major-guide')?.value || '').trim() || 'Project Supervisor';
   const group = (document.getElementById('major-group')?.value || '').trim();
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
   const academicYear = getSelectedAcademicYears('major-ay');
   const year = getSelectedRadioValue('major-year', 'Year IV yr');
   const semester = getSelectedRadioValue('major-sem', 'Sem I');
-
-  const domain1 = (document.getElementById('major-domain-1')?.value || '').trim();
-  const domain2 = (document.getElementById('major-domain-2')?.value || '').trim();
-  const domain3 = (document.getElementById('major-domain-3')?.value || '').trim();
-  const otherDomain = (document.getElementById('major-domain-other')?.value || '').trim();
-
-  if (!domain1 || !domain2 || !domain3) {
-    alert('Please select all 3 domain preferences (Option 1, Option 2, and Option 3) for Major Project.');
-    form.dataset.submitting = 'false';
-    return;
-  }
-
-  if ((domain1 === 'Other' || domain2 === 'Other' || domain3 === 'Other') && !otherDomain) {
-    alert('Please specify your custom domain in the "Other Domain" text field.');
-    const otherEl = document.getElementById('major-domain-other');
-    if (otherEl) otherEl.focus();
-    form.dataset.submitting = 'false';
-    return;
-  }
-
-  const d1Val = domain1 === 'Other' && otherDomain ? `Other (${otherDomain})` : domain1;
-  const d2Val = domain2 === 'Other' && otherDomain ? `Other (${otherDomain})` : domain2;
-  const d3Val = domain3 === 'Other' && otherDomain ? `Other (${otherDomain})` : domain3;
 
   // Build team members structured summary
   const teamList = [];
@@ -5644,11 +5621,6 @@ function submitMajorProject(e) {
   if (m1Name || m1Id) teamBreakdown += `\n- Team Member 1: ${m1Name || '—'} (${m1Id || '—'})`;
   if (m2Name || m2Id) teamBreakdown += `\n- Team Member 2: ${m2Name || '—'} (${m2Id || '—'})`;
   if (m3Name || m3Id) teamBreakdown += `\n- Team Member 3: ${m3Name || '—'} (${m3Id || '—'})`;
-
-  let domainDetails = `\nDomain Preferences:\n- Option 1 (1st Choice): ${d1Val}\n- Option 2 (2nd Choice): ${d2Val}\n- Option 3 (3rd Choice): ${d3Val}`;
-  if (otherDomain && domain1 !== 'Other' && domain2 !== 'Other' && domain3 !== 'Other') {
-    domainDetails += `\n- Other Domain Specified: ${otherDomain}`;
-  }
 
   const leadEmail = (document.getElementById('major-lead-email')?.value || '').trim();
   const newId = generateFilingId();
@@ -5664,11 +5636,6 @@ function submitMajorProject(e) {
     academicYear: academicYear,
     year: year,
     semester: semester,
-    domain1: d1Val,
-    domain2: d2Val,
-    domain3: d3Val,
-    otherDomain: otherDomain,
-    domains: [d1Val, d2Val, d3Val],
     studentName: leadName,
     studentId: leadId,
     leadName: leadName,
@@ -5683,14 +5650,13 @@ function submitMajorProject(e) {
     date: today,
     status: 'pending',
     fileName: state.uploadedFile || 'major_thesis.pdf',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${teamBreakdown}${domainDetails}\nAbstract: ${comments}`,
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${teamBreakdown}\nAbstract: ${comments}`,
     reviewNotes: ''
   };
 
   saveAndSyncFiling(newSubmission);
 
   form.reset();
-  resetDomainDropdowns('major');
   state.uploadedFile = null;
   const prog = document.getElementById('major-progress-container');
   if (prog) prog.style.display = 'none';
@@ -7294,10 +7260,9 @@ function initializeFormDefaults() {
     });
   }
 
-  // Initialize Domain Preferences Dropdowns for Mini and Major Projects & 5 FDP Speakers
+  // Initialize Domain Preferences Dropdown for Mini Project & 5 FDP Speakers
   try {
     populateDomainDropdowns('mini', true);
-    populateDomainDropdowns('major', true);
     populateFdpSpeakerDropdowns(true);
   } catch (e) {
     console.warn('Error initializing dropdowns:', e);
@@ -7504,14 +7469,10 @@ function setupEventListeners() {
     }
   });
 
-  // Live input update for Other Domain text fields
+  // Live input update for Mini Project Other Domain text field
   const miniOtherInput = document.getElementById('mini-domain-other');
   if (miniOtherInput) {
     miniOtherInput.addEventListener('input', () => updateSelectedDomainsDisplay('mini'));
-  }
-  const majorOtherInput = document.getElementById('major-domain-other');
-  if (majorOtherInput) {
-    majorOtherInput.addEventListener('input', () => updateSelectedDomainsDisplay('major'));
   }
 
   // FDP Form Reset listener to reinitialize speaker dropdowns and fixed content

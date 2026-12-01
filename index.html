@@ -1949,11 +1949,14 @@
               <div>
                 <label class="form-label" for="major-subcategory">Filing Stage / Type</label>
                 <select class="form-select" id="major-subcategory">
-                  <option>Synopsis Submission</option>
-                  <option>Phase 1 Report</option>
-                  <option>Phase 2 Final Thesis</option>
-                  <option>Plagiarism Assessment Report</option>
-                  <option>Project Viva &amp; Certificate filing</option>
+                  <option>1: Domain Selection</option>
+                  <option>2: Title Selection Review</option>
+                  <option>3: Abstract Review</option>
+                  <option>4: Proposed and Existing System Review</option>
+                  <option>5: SRS Review</option>
+                  <option>6: Design Review</option>
+                  <option>7: Testing Review</option>
+                  <option>8: Final Review</option>
                 </select>
               </div>
 
@@ -1962,93 +1965,11 @@
                 <input type="text" class="form-input" id="major-guide" placeholder="Enter Supervisor name" required />
               </div>
 
-              <div class="form-group-full">
+              <div>
                 <label class="form-label" for="major-group">Group / Batch ID (Optional)</label>
                 <input type="text" class="form-input" id="major-group" placeholder="e.g. Group G-12 / Batch 4" />
               </div>
 
-              <!-- Domain Preferences Selection (Option 1: 10 list, Option 2: rest 9, Option 3: other 8, Other: text field) -->
-              <div class="form-group-full domain-preference-section" style="background: rgba(99, 102, 241, 0.04); border: 1px solid rgba(99, 102, 241, 0.22); border-radius: var(--border-radius-md); padding: 18px 20px; margin: 4px 0 10px 0;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                  <div>
-                    <div style="font-family: var(--font-title); font-size: 1rem; font-weight: 700; color: var(--color-major); display: flex; align-items: center; gap: 8px;">
-                      <span>🎯</span>
-                      <span>Project Domain Preferences</span>
-                    </div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
-                      Select 3 distinct domain preferences in order of priority (Option 1: 10 domains, Option 2: rest 9, Option 3: other 8). If your project domain is not listed or you selected Other, specify it in the text field below.
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #818cf8; font-weight: 700; font-size: 0.72rem; padding: 4px 10px; border-radius: 20px;">
-                    10 Domains Available
-                  </span>
-                </div>
-
-                <div class="domains-selection-grid">
-                  <!-- Option 1: 10 Domains -->
-                  <div class="domain-choice-card">
-                    <div class="domain-choice-header">
-                      <span class="domain-choice-badge badge-opt1">Option 1 (1st Choice)</span>
-                      <span class="domain-choice-count" id="major-domain-1-count">10 Available</span>
-                    </div>
-                    <label class="form-label" for="major-domain-1" style="font-size: 0.82rem; margin-bottom: 6px;">
-                      Primary Domain <span style="color:#ef4444;">*</span>
-                    </label>
-                    <select class="form-select domain-select" id="major-domain-1" required onchange="handleDomainSelectionChange('major', 1)">
-                      <option value="" disabled selected>-- Select Option 1 (10 Domains) --</option>
-                    </select>
-                  </div>
-
-                  <!-- Option 2: Rest 9 Domains -->
-                  <div class="domain-choice-card">
-                    <div class="domain-choice-header">
-                      <span class="domain-choice-badge badge-opt2">Option 2 (2nd Choice)</span>
-                      <span class="domain-choice-count" id="major-domain-2-count">Rest 9 Available</span>
-                    </div>
-                    <label class="form-label" for="major-domain-2" style="font-size: 0.82rem; margin-bottom: 6px;">
-                      Secondary Domain <span style="color:#ef4444;">*</span>
-                    </label>
-                    <select class="form-select domain-select" id="major-domain-2" required onchange="handleDomainSelectionChange('major', 2)">
-                      <option value="" disabled selected>-- Select Option 2 (Rest 9 Domains) --</option>
-                    </select>
-                  </div>
-
-                  <!-- Option 3: Other 8 Domains -->
-                  <div class="domain-choice-card">
-                    <div class="domain-choice-header">
-                      <span class="domain-choice-badge badge-opt3">Option 3 (3rd Choice)</span>
-                      <span class="domain-choice-count" id="major-domain-3-count">Other 8 Available</span>
-                    </div>
-                    <label class="form-label" for="major-domain-3" style="font-size: 0.82rem; margin-bottom: 6px;">
-                      Tertiary Domain <span style="color:#ef4444;">*</span>
-                    </label>
-                    <select class="form-select domain-select" id="major-domain-3" required onchange="handleDomainSelectionChange('major', 3)">
-                      <option value="" disabled selected>-- Select Option 3 (Other 8 Domains) --</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Other Domain Text Field -->
-                <div class="domain-other-field-wrap">
-                  <label class="form-label" for="major-domain-other" style="font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                    <span>✏️ Other Domain <span style="font-weight: 400; color: var(--text-muted);">(Specify if domain is not in list above or chosen 'Other')</span></span>
-                  </label>
-                  <input type="text" class="form-input" id="major-domain-other" name="major-domain-other" placeholder="e.g. Cyber Security, Robotics, Embedded Systems, IoT, Computer Vision..." />
-                </div>
-
-                <!-- Live Selected Domains Display Card -->
-                <div class="selected-domains-summary-card" id="major-selected-domains-box" style="display: none;">
-                  <div class="selected-domains-header">
-                    <div class="selected-domains-title-wrap">
-                      <span class="selected-domains-icon">📌</span>
-                      <span class="selected-domains-title">Selected Domain Preferences:</span>
-                    </div>
-                    <span class="selected-domains-count-badge" id="major-selected-domains-count">0 of 3 Selected</span>
-                  </div>
-                  <div class="selected-domains-pills" id="major-selected-domains-list"></div>
-                </div>
-              </div>
-              
               <div>
                 <label class="form-label">Submission Date</label>
                 <input type="text" class="form-input" value="Today (Auto-calculated)" disabled />
@@ -7365,7 +7286,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.7.0"></script>
+  <script src="app.js?v=6.8.0"></script>
 
 </body>
 </html>
