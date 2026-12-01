@@ -5995,7 +5995,7 @@ function initMajorBatchSelector() {
     sel.innerHTML = '<option value="">-- Select Batch (1 to 22) --</option>' +
       MAJOR_PROJECT_BATCHES.map(b => {
         const titleTag = b.title ? ` — ${b.title}` : '';
-        return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)}${escapeHtml(titleTag)} (${escapeHtml(b.guide)})</option>`;
+        return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)}${escapeHtml(titleTag)}</option>`;
       }).join('');
   }
 }
