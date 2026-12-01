@@ -29,16 +29,28 @@ const DEFAULT_CONFIG = {
 
 let inMemoryConfig = null;
 
+function mergeConfigs(base, override) {
+  const merged = { ...base };
+  if (!override || typeof override !== 'object') return merged;
+  for (const [key, val] of Object.entries(override)) {
+    if (val === undefined || val === null) continue;
+    // Preserve configured env/default values when stored config has an empty string
+    if (val === '' && merged[key]) continue;
+    merged[key] = val;
+  }
+  return merged;
+}
+
 // Load or initialize SMTP configuration
 function loadConfig() {
   if (inMemoryConfig) {
-    return { ...DEFAULT_CONFIG, ...inMemoryConfig };
+    return mergeConfigs(DEFAULT_CONFIG, inMemoryConfig);
   }
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_CONFIG, ...parsed };
+      return mergeConfigs(DEFAULT_CONFIG, parsed);
     }
   } catch (e) {
     console.warn('[EMAIL SERVICE] Warning reading smtp_config.json:', e.message);
@@ -49,8 +61,14 @@ function loadConfig() {
 // Save updated SMTP configuration
 function saveConfig(newConfig) {
   const current = loadConfig();
-  const updated = { ...current, ...newConfig };
+  const cleanIncoming = { ...(newConfig || {}) };
+  if (cleanIncoming.pass === '••••••••' || cleanIncoming.pass === '') {
+    cleanIncoming.pass = current.pass;
+  }
+  const updated = { ...current, ...cleanIncoming };
   inMemoryConfig = updated;
+  cachedTransporter = null;
+  cachedTransporterKey = '';
   try {
     const dir = path.dirname(CONFIG_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -59,6 +77,35 @@ function saveConfig(newConfig) {
     console.warn('[EMAIL SERVICE] Storage write warning (persisting in memory):', e.message);
   }
   return updated;
+}
+
+// Merge per-request override config with persisted config without clobbering saved credentials
+function mergeOverrideConfig(baseConfig, overrideConfig) {
+  if (!overrideConfig || typeof overrideConfig !== 'object') return baseConfig;
+  const clean = { ...overrideConfig };
+  if (!clean.pass || clean.pass === '••••••••') {
+    clean.pass = baseConfig.pass;
+  }
+  if (!clean.host && baseConfig.host && clean.provider === baseConfig.provider) {
+    clean.host = baseConfig.host;
+  }
+  return mergeConfigs(baseConfig, clean);
+}
+
+// Resolve normalized provider/host/port/TLS settings
+function resolveSmtpSettings(config) {
+  const provider = String(config.provider || 'custom').toLowerCase();
+  const defaultsByProvider = {
+    hostinger: { host: 'smtp.hostinger.com', port: 465 },
+    gmail: { host: 'smtp.gmail.com', port: 587 },
+    outlook: { host: 'smtp.office365.com', port: 587 }
+  };
+  const preset = defaultsByProvider[provider] || {};
+  const host = String(config.host || preset.host || '').trim();
+  const port = parseInt(config.port || preset.port || '587', 10) || 587;
+  // Port 465 requires implicit TLS (secure: true); ports 587/25 use STARTTLS (secure: false)
+  const secure = port === 465 ? true : (port === 587 || port === 25 ? false : Boolean(config.secure));
+  return { provider, host, port, secure };
 }
 
 // Helper: Extract valid email address from filing object or comments block
@@ -90,94 +137,90 @@ function hasValidSmtpPassword(cfg) {
 let cachedTransporter = null;
 let cachedTransporterKey = '';
 
-// Get or build Nodemailer transporter
-async function getTransporter() {
-  const config = loadConfig();
-  const currentKey = `${config.provider}:${config.host}:${config.port}:${config.user}:${config.pass}:${config.secure}`;
-
-  if (cachedTransporter && cachedTransporterKey === currentKey) {
-    return cachedTransporter;
-  }
-
-  const hasRealPass = hasValidSmtpPassword(config);
-
-  // 1. If explicit SMTP credentials are provided, use them
-  if (config.host && config.user && hasRealPass) {
-    cachedTransporter = nodemailer.createTransport({
-      host: config.host,
-      port: config.port,
-      secure: config.secure || config.port === 465,
-      auth: {
-        user: config.user,
-        pass: config.pass
-      },
-      tls: {
-        rejectUnauthorized: false
-      }
-    });
-    cachedTransporterKey = currentKey;
-    return cachedTransporter;
-  }
-
-  // 2. Pre-configured service shortcuts (Hostinger, Gmail, Outlook)
-  if (config.provider === 'hostinger' && config.user && hasRealPass) {
-    cachedTransporter = nodemailer.createTransport({
-      host: 'smtp.hostinger.com',
-      port: config.port || 465,
-      secure: config.secure !== false,
-      auth: {
-        user: config.user,
-        pass: config.pass
-      },
-      tls: {
-        rejectUnauthorized: false
-      }
-    });
-    cachedTransporterKey = currentKey;
-    return cachedTransporter;
-  }
-
-  if (config.provider === 'gmail' && config.user && hasRealPass) {
-    cachedTransporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: config.user,
-        pass: config.pass
-      }
-    });
-    cachedTransporterKey = currentKey;
-    return cachedTransporter;
-  }
-
-  // 3. Fallback: Ethereal test transporter for instant zero-config testing (with timeout guard)
+async function createSandboxTransporter() {
   try {
     const testPromise = nodemailer.createTestAccount();
     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Ethereal test account creation timeout')), 5000));
     const testAccount = await Promise.race([testPromise, timeoutPromise]);
-    
-    cachedTransporter = nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      secure: false,
-      auth: {
-        user: testAccount.user,
-        pass: testAccount.pass
-      }
-    });
-    cachedTransporterKey = currentKey;
-    return cachedTransporter;
-  } catch (e) {
-    // 4. Memory / JSON log simulation transporter if network blocks test account
+
     return {
-      sendMail: async (mailOptions) => {
-        return {
+      transporter: nodemailer.createTransport({
+        host: 'smtp.ethereal.email',
+        port: 587,
+        secure: false,
+        auth: {
+          user: testAccount.user,
+          pass: testAccount.pass
+        }
+      }),
+      isSandbox: true
+    };
+  } catch (e) {
+    return {
+      transporter: {
+        sendMail: async () => ({
           messageId: `SIM-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           response: '250 Message simulated and recorded in local dispatch log',
           simulated: true
-        };
-      }
+        })
+      },
+      isSandbox: true
     };
   }
+}
+
+// Build or reuse Nodemailer transporter for a given config
+async function buildTransporter(config, { allowSandboxFallback = false } = {}) {
+  const { provider, host, port, secure } = resolveSmtpSettings(config);
+  const hasRealPass = hasValidSmtpPassword(config);
+
+  if (provider === 'ethereal') {
+    return await createSandboxTransporter();
+  }
+
+  if (host && config.user && hasRealPass) {
+    const currentKey = `${provider}:${host}:${port}:${config.user}:${config.pass}:${secure}`;
+    if (cachedTransporter && cachedTransporterKey === currentKey) {
+      return { transporter: cachedTransporter, isSandbox: false, resolved: { provider, host, port, secure } };
+    }
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: {
+        user: config.user,
+        pass: config.pass
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+      tls: {
+        rejectUnauthorized: false
+      }
+    });
+    cachedTransporter = transporter;
+    cachedTransporterKey = currentKey;
+    return { transporter, isSandbox: false, resolved: { provider, host, port, secure } };
+  }
+
+  if (allowSandboxFallback) {
+    return await createSandboxTransporter();
+  }
+
+  const reason = !host
+    ? 'SMTP host server is not configured.'
+    : !config.user
+      ? 'SMTP username/email is not configured.'
+      : 'SMTP password is not configured. Open Email Settings and enter your Hostinger Webmail password or Gmail 16-character App Password (or choose Sandbox Simulator for zero-config testing).';
+
+  return { transporter: null, isSandbox: false, needsConfig: true, error: reason, resolved: { provider, host, port, secure } };
+}
+
+// Get or build Nodemailer transporter (used by auth/admin mail flows)
+async function getTransporter() {
+  const config = loadConfig();
+  const res = await buildTransporter(config, { allowSandboxFallback: true });
+  return res.transporter;
 }
 
 // Log dispatched email to data/email_dispatches.json
@@ -380,14 +423,7 @@ Department of CSE-Data Science • NNRG Integrated Campus
 
 // Main API: Send filing confirmation email copy to submitter
 async function sendFilingReceiptEmail(filing, overrideEmail, overrideConfig) {
-  let config = loadConfig();
-  if (overrideConfig && typeof overrideConfig === 'object') {
-    const cleanConfig = { ...overrideConfig };
-    if (!cleanConfig.pass || cleanConfig.pass === '••••••••') {
-      cleanConfig.pass = config.pass;
-    }
-    config = { ...config, ...cleanConfig };
-  }
+  const config = mergeOverrideConfig(loadConfig(), overrideConfig);
 
   if (config.enabled === false) {
     console.log('[EMAIL SERVICE] Email dispatch is currently disabled in configuration.');
@@ -405,48 +441,26 @@ async function sendFilingReceiptEmail(filing, overrideEmail, overrideConfig) {
   const htmlContent = generateReceiptHtml(filing, recipientEmail);
   const textContent = generateReceiptPlainText(filing, recipientEmail);
 
+  const transportRes = await buildTransporter(config, { allowSandboxFallback: false });
+  if (!transportRes.transporter) {
+    console.warn(`[EMAIL SERVICE] Cannot send email for ${filing.id} to ${recipientEmail}: ${transportRes.error}`);
+    logDispatch({
+      filingId: filing.id,
+      to: recipientEmail,
+      subject: subject,
+      category: filing.category,
+      status: 'FAILED (Not Configured)',
+      error: transportRes.error
+    });
+    return {
+      success: false,
+      needsConfig: true,
+      error: transportRes.error,
+      recipient: recipientEmail
+    };
+  }
+
   try {
-    let transporter;
-    const hasRealPass = hasValidSmtpPassword(config);
-
-    if (config.host && config.user && hasRealPass) {
-      transporter = nodemailer.createTransport({
-        host: config.host,
-        port: config.port || 465,
-        secure: config.secure !== false,
-        auth: {
-          user: config.user,
-          pass: config.pass
-        },
-        tls: {
-          rejectUnauthorized: false
-        }
-      });
-    } else if (config.provider === 'hostinger' && config.user && hasRealPass) {
-      transporter = nodemailer.createTransport({
-        host: 'smtp.hostinger.com',
-        port: config.port || 465,
-        secure: config.secure !== false,
-        auth: {
-          user: config.user,
-          pass: config.pass
-        },
-        tls: {
-          rejectUnauthorized: false
-        }
-      });
-    } else if (config.provider === 'gmail' && config.user && hasRealPass) {
-      transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-          user: config.user,
-          pass: config.pass
-        }
-      });
-    } else {
-      transporter = await getTransporter();
-    }
-
     const mailOptions = {
       from: config.from,
       to: recipientEmail,
@@ -460,8 +474,9 @@ async function sendFilingReceiptEmail(filing, overrideEmail, overrideConfig) {
       mailOptions.bcc = config.adminEmail;
     }
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await transportRes.transporter.sendMail(mailOptions);
     const previewUrl = nodemailer.getTestMessageUrl ? nodemailer.getTestMessageUrl(info) : null;
+    const isSandbox = Boolean(transportRes.isSandbox || info.simulated);
 
     console.log(`[EMAIL SERVICE] Successfully dispatched receipt for ${filing.id} to ${recipientEmail}`);
     if (previewUrl) {
@@ -475,98 +490,65 @@ async function sendFilingReceiptEmail(filing, overrideEmail, overrideConfig) {
       category: filing.category,
       messageId: info.messageId,
       previewUrl: previewUrl || null,
-      status: info.simulated ? 'SIMULATED' : 'SENT'
+      status: info.simulated ? 'SIMULATED' : (isSandbox ? 'SANDBOX' : 'SENT')
     });
 
     return {
       success: true,
       messageId: info.messageId,
       previewUrl: previewUrl || null,
-      simulated: !!info.simulated,
+      simulated: Boolean(info.simulated),
+      sandbox: isSandbox,
       recipient: recipientEmail
     };
   } catch (error) {
     console.error(`[EMAIL SERVICE] Failed to send email for ${filing.id} to ${recipientEmail}:`, error.message);
     const isAuthErr = error.message && (error.message.includes('535') || error.message.includes('Authentication failed'));
-    
-    // Fail-safe: Record in local dispatch log so the receipt is never lost
-    const fallbackId = `SIM-REC-${Date.now().toString(36).toUpperCase()}`;
+
     logDispatch({
       filingId: filing.id,
       to: recipientEmail,
       subject: subject,
       category: filing.category,
-      messageId: fallbackId,
-      status: isAuthErr ? 'SIMULATED (535 Auth Fallback)' : 'FAILED',
+      status: isAuthErr ? 'FAILED (535 Auth)' : 'FAILED',
       error: error.message
     });
 
-    if (isAuthErr) {
-      return {
-        success: true,
-        simulated: true,
-        authError: true,
-        messageId: fallbackId,
-        recipient: recipientEmail,
-        warning: 'Hostinger 535: Invalid password. Receipt saved to local dispatch log.'
-      };
-    }
-    return { success: false, error: error.message };
+    return {
+      success: false,
+      authError: Boolean(isAuthErr),
+      error: error.message,
+      recipient: recipientEmail
+    };
   }
 }
 
 // Send test email to verify SMTP credentials
 async function sendTestEmail(testRecipient, overrideConfig) {
-  let config = loadConfig();
-  if (overrideConfig && typeof overrideConfig === 'object') {
-    const cleanConfig = { ...overrideConfig };
-    if (!cleanConfig.pass || cleanConfig.pass === '••••••••') {
-      cleanConfig.pass = config.pass;
-    }
-    config = { ...config, ...cleanConfig };
-  }
+  const config = mergeOverrideConfig(loadConfig(), overrideConfig);
   const target = testRecipient || config.adminEmail || 'test@example.com';
-  
-  let transporter;
-  const hasRealPass = hasValidSmtpPassword(config);
 
-  if (config.host && config.user && hasRealPass) {
-    transporter = nodemailer.createTransport({
-      host: config.host,
-      port: config.port || 465,
-      secure: config.secure !== false,
-      auth: {
-        user: config.user,
-        pass: config.pass
-      },
-      tls: {
-        rejectUnauthorized: false
-      }
+  const transportRes = await buildTransporter(config, { allowSandboxFallback: false });
+  if (!transportRes.transporter) {
+    logDispatch({
+      filingId: 'SMTP-TEST',
+      to: target,
+      subject: '[TEST] NNRG Filing Vault Email Service Verification',
+      category: 'SMTP_TEST',
+      status: 'FAILED (Not Configured)',
+      error: transportRes.error
     });
-  } else if (config.provider === 'hostinger' && config.user && hasRealPass) {
-    transporter = nodemailer.createTransport({
-      host: 'smtp.hostinger.com',
-      port: config.port || 465,
-      secure: config.secure !== false,
-      auth: {
-        user: config.user,
-        pass: config.pass
-      },
-      tls: {
-        rejectUnauthorized: false
-      }
-    });
-  } else if (config.provider === 'gmail' && config.user && hasRealPass) {
-    transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: config.user,
-        pass: config.pass
-      }
-    });
-  } else {
-    transporter = await getTransporter();
+    return {
+      success: false,
+      needsConfig: true,
+      error: transportRes.error,
+      to: target
+    };
   }
+
+  const hostDisplay = transportRes.isSandbox
+    ? 'Ethereal Sandbox Simulator'
+    : (transportRes.resolved?.host || config.host || 'Custom SMTP');
 
   const mailOptions = {
     from: config.from,
@@ -579,24 +561,50 @@ async function sendTestEmail(testRecipient, overrideConfig) {
         <p style="color: #475569; font-size: 14px;">The NNRG CSE-Data Science Filing Vault email service is operational and ready to send official submission receipts to students and faculty members.</p>
         <div style="background: #f8fafc; padding: 10px 14px; border-radius: 6px; font-size: 12px; color: #64748b;">
           Timestamp: <strong>${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</strong><br>
-          SMTP Host: <strong>${config.host || 'Ethereal / Local Simulator'}</strong>
+          SMTP Host: <strong>${hostDisplay}</strong>
         </div>
       </div>
     `
   };
 
   try {
-    const info = await transporter.sendMail(mailOptions);
+    const info = await transportRes.transporter.sendMail(mailOptions);
     const previewUrl = nodemailer.getTestMessageUrl ? nodemailer.getTestMessageUrl(info) : null;
+    const isSandbox = Boolean(transportRes.isSandbox || info.simulated);
 
-    // Auto-persist verified configuration if test passed with a password
-    if (config.pass && config.pass !== '••••••••') {
+    logDispatch({
+      filingId: 'SMTP-TEST',
+      to: target,
+      subject: mailOptions.subject,
+      category: 'SMTP_TEST',
+      messageId: info.messageId,
+      previewUrl: previewUrl || null,
+      status: info.simulated ? 'SIMULATED' : (isSandbox ? 'SANDBOX' : 'SENT')
+    });
+
+    // Auto-persist verified configuration when test succeeds
+    if (isSandbox || (config.pass && config.pass !== '••••••••')) {
       saveConfig(config);
     }
 
-    return { success: true, messageId: info.messageId, previewUrl: previewUrl || null, to: target };
+    return {
+      success: true,
+      messageId: info.messageId,
+      previewUrl: previewUrl || null,
+      sandbox: isSandbox,
+      simulated: Boolean(info.simulated),
+      to: target
+    };
   } catch (error) {
     console.warn('[EMAIL SERVICE] Test email dispatch failed:', error.message);
+    logDispatch({
+      filingId: 'SMTP-TEST',
+      to: target,
+      subject: mailOptions.subject,
+      category: 'SMTP_TEST',
+      status: 'FAILED',
+      error: error.message
+    });
     return { success: false, error: error.message, to: target };
   }
 }

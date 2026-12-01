@@ -566,14 +566,37 @@ async function generateFilingIntegrityHash(record) {
   return await computeClientSHA256(canonical);
 }
 
-// Universal API Base URL Resolver (routes relative calls to localhost:3000 if running from file:/// or non-3000 origin)
+// Universal API Base URL Resolver (uses same-origin on Node/Vercel; targets localhost:5000 when opened via file:// or static Live Server)
 function getApiUrl(endpoint) {
   if (typeof window !== 'undefined') {
-    if (window.location.protocol === 'file:' || (window.location.port && window.location.port !== '3000')) {
-      return 'http://localhost:3000' + endpoint;
+    const liveServerPorts = ['5500', '5501', '5502'];
+    if (window.location.protocol === 'file:' || liveServerPorts.includes(String(window.location.port))) {
+      return 'http://localhost:5000' + endpoint;
     }
   }
   return endpoint;
+}
+
+// Fetch JSON helper with localhost fallback for offline/file:// opens
+async function fetchApiJson(endpoint, options = {}) {
+  const primaryUrl = getApiUrl(endpoint);
+  try {
+    const res = await fetch(primaryUrl, options);
+    const data = await res.json();
+    return { res, data };
+  } catch (primaryErr) {
+    const fallbacks = ['http://localhost:5000', 'http://localhost:3000'];
+    for (const base of fallbacks) {
+      const candidate = base + endpoint;
+      if (candidate === primaryUrl) continue;
+      try {
+        const res = await fetch(candidate, options);
+        const data = await res.json();
+        return { res, data };
+      } catch (_) {}
+    }
+    throw primaryErr;
+  }
 }
 
 // Main Filing Storage & Persistence Function
@@ -984,11 +1007,11 @@ function exportDataForExcel() {
   } else if (window.location.origin && window.location.origin !== 'null') {
     appBaseUrl = window.location.origin + window.location.pathname;
   } else {
-    appBaseUrl = 'http://localhost:3000/';
+    appBaseUrl = 'http://localhost:5000/';
   }
 
   const isHttp = window.location.protocol.startsWith('http');
-  const serverBase = isHttp && window.location.origin && window.location.origin !== 'null' ? window.location.origin : 'http://localhost:3000';
+  const serverBase = isHttp && window.location.origin && window.location.origin !== 'null' ? window.location.origin : 'http://localhost:5000';
   const fileDate = new Date().toISOString().split('T')[0];
 
   // 1. PRIMARY: Universal OpenXML .xlsx Workbook Generation (100% compatible with ALL devices & apps)
@@ -2006,24 +2029,13 @@ async function handleLoginSubmit(e) {
     let result = null;
     const payload = JSON.stringify({ username: userInput, password: pwdInput });
     try {
-      const res = await fetch(getApiUrl('/api/auth/login'), {
+      const { res, data } = await fetchApiJson('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payload
       });
-      const data = await res.json();
       result = { status: res.status, ...data };
-    } catch (e1) {
-      try {
-        const res = await fetch('http://localhost:3000/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload
-        });
-        const data = await res.json();
-        result = { status: res.status, ...data };
-      } catch (e2) {}
-    }
+    } catch (e1) {}
 
     if (result && result.success && result.user) {
       performLogin(adminUser);
@@ -8240,14 +8252,9 @@ if (document.readyState === 'loading') {
 // AUTOMATED EMAIL SERVICE & RECEIPT DISPATCH CLIENT CONTROLS
 // ==============================================================================
 
-// Helper: Determine API endpoint URL (handles file://, Live Server ports, and direct node server)
+// Helper: Determine API endpoint URL (delegates to universal getApiUrl)
 function getEmailApiUrl(endpoint) {
-  if (typeof window !== 'undefined') {
-    if (window.location.protocol === 'file:' || (window.location.port && window.location.port !== '3000')) {
-      return 'http://localhost:3000' + endpoint;
-    }
-  }
-  return endpoint;
+  return getApiUrl(endpoint);
 }
 
 // Helper: Apply configuration dictionary to UI inputs
@@ -8338,21 +8345,14 @@ async function sendFilingEmailCopyFromDetail() {
   });
 
   try {
-    const res = await fetch(getEmailApiUrl('/api/send-email'), {
+    const resp = await fetchApiJson('/api/send-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: reqBody
     });
-    result = await res.json();
+    result = resp.data;
   } catch (err) {
-    try {
-      const res = await fetch('http://localhost:3000/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: reqBody
-      });
-      result = await res.json();
-    } catch (e2) {}
+    result = { success: false, error: err.message };
   }
 
   if (result && result.success) {
@@ -8364,11 +8364,8 @@ async function sendFilingEmailCopyFromDetail() {
         detEmailEl.style.color = '#60a5fa';
       }
     }
-    if (result.simulated) {
-      showLiveToast('Receipt Recorded (Sandbox)', `Official submission receipt logged for ${emailClean}`, '📋');
-      if (result.authError) {
-        alert(`Receipt Recorded in Sandbox!\n\nNote: Hostinger returned 535 Authentication Failed for priyanka.p@cse.nnrg.edu.in because the configured password was invalid.\n\nTo send live emails directly to students and faculty:\n1. Click your 'PP' avatar (top-right)\n2. Select 'Email Service Settings'\n3. Enter your real Hostinger Webmail password (or select Gmail with an App Password)\n4. Click 'Send Test Email' to verify`);
-      }
+    if (result.sandbox || result.simulated) {
+      showLiveToast('Receipt Recorded (Sandbox)', `Sandbox preview generated for ${emailClean} (not delivered to live inbox)`, '📋');
     } else {
       showLiveToast('Receipt Dispatched', `Official copy sent to ${emailClean}`, '✉️');
     }
@@ -8377,8 +8374,11 @@ async function sendFilingEmailCopyFromDetail() {
     }
   } else {
     const errMsg = (result && (result.error || result.reason)) || 'Check server connection';
-    if (errMsg.includes('535') || errMsg.includes('Authentication failed')) {
-      alert(`Could not dispatch email: Invalid login (535 5.7.8 Authentication failed).\n\nHostinger rejected your password for priyanka.p@cse.nnrg.edu.in.\n\nPlease open Email Settings (click your 'PP' avatar at top right) and enter your Hostinger Webmail password, or select the Google Gmail preset using an App Password.`);
+    if (result && result.needsConfig) {
+      alert(`Email delivery is not configured yet:\n\n${errMsg}`);
+      openEmailSettingsModal();
+    } else if (errMsg.includes('535') || errMsg.includes('Authentication failed')) {
+      alert(`Could not dispatch email: Invalid login (535 5.7.8 Authentication failed).\n\nYour SMTP provider rejected the username/password.\n\nPlease open Email Settings (click your 'PP' avatar at top right) and enter your Hostinger Webmail password, or select the Google Gmail preset using a 16-character App Password.`);
       openEmailSettingsModal();
     } else {
       alert(`Could not dispatch email: ${errMsg}`);
@@ -8403,20 +8403,11 @@ async function openEmailSettingsModal() {
 
   // 2. Fetch from server and sync
   try {
-    const res = await fetch(getEmailApiUrl('/api/email/config'));
-    if (res.ok) {
-      const cfg = await res.json();
-      applyConfigToInputs(cfg);
+    const { res, data } = await fetchApiJson('/api/email/config');
+    if (res.ok && data) {
+      applyConfigToInputs(data);
     }
-  } catch (e) {
-    try {
-      const res = await fetch('http://localhost:3000/api/email/config');
-      if (res.ok) {
-        const cfg = await res.json();
-        applyConfigToInputs(cfg);
-      }
-    } catch (e2) {}
-  }
+  } catch (e) {}
 
   loadRecentEmailDispatches();
 }
@@ -8437,24 +8428,31 @@ function onEmailProviderChange(val) {
   const port = document.getElementById('email-smtp-port');
   const secure = document.getElementById('email-smtp-secure');
   const user = document.getElementById('email-smtp-user');
+  const pass = document.getElementById('email-smtp-pass');
   
   if (val === 'hostinger') {
     if (host) host.value = 'smtp.hostinger.com';
     if (port) port.value = '465';
     if (secure) secure.checked = true;
     if (user && !user.value) user.value = 'priyanka.p@cse.nnrg.edu.in';
+    if (pass) pass.placeholder = 'Enter Hostinger Webmail password';
   } else if (val === 'gmail') {
     if (host) host.value = 'smtp.gmail.com';
     if (port) port.value = '587';
     if (secure) secure.checked = false;
+    if (pass) pass.placeholder = 'Enter 16-char Google App Password';
   } else if (val === 'outlook') {
     if (host) host.value = 'smtp.office365.com';
     if (port) port.value = '587';
     if (secure) secure.checked = false;
+    if (pass) pass.placeholder = 'Enter Outlook / Office 365 password';
   } else if (val === 'ethereal') {
     if (host) host.value = '';
     if (port) port.value = '587';
     if (secure) secure.checked = false;
+    if (pass) pass.placeholder = 'No password required (Sandbox Simulator)';
+  } else {
+    if (pass) pass.placeholder = 'Enter SMTP password / key';
   }
 }
 
@@ -8556,9 +8554,15 @@ async function saveEmailSettings(e) {
     adminEmail: (document.getElementById('email-admin-notify')?.value || '').trim() || 'priyanka.p@cse.nnrg.edu.in'
   };
 
-  // 1. Immediately save into browser localStorage
+  // 1. Immediately save into browser localStorage (preserve previous local password if left blank)
   try {
-    localStorage.setItem('nnrg_smtp_config', JSON.stringify(payload));
+    const prevRaw = localStorage.getItem('nnrg_smtp_config');
+    const prevCfg = prevRaw ? JSON.parse(prevRaw) : {};
+    const localPayload = { ...payload };
+    if ((!localPayload.pass || localPayload.pass === '••••••••') && prevCfg.pass) {
+      localPayload.pass = prevCfg.pass;
+    }
+    localStorage.setItem('nnrg_smtp_config', JSON.stringify(localPayload));
   } catch (lsErr) {
     console.warn('LocalStorage save notice:', lsErr);
   }
@@ -8568,32 +8572,18 @@ async function saveEmailSettings(e) {
   let serverError = '';
 
   try {
-    const res = await fetch(getEmailApiUrl('/api/email/config'), {
+    const { data: result } = await fetchApiJson('/api/email/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const result = await res.json();
     if (result && result.success) {
       serverSuccess = true;
     } else {
       serverError = (result && result.error) || 'Failed to sync with backend server';
     }
   } catch (err) {
-    // If relative endpoint failed, try direct localhost:3000
-    try {
-      const res = await fetch('http://localhost:3000/api/email/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const result = await res.json();
-      if (result && result.success) {
-        serverSuccess = true;
-      }
-    } catch (err2) {
-      serverError = err.message;
-    }
+    serverError = err.message;
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -8601,30 +8591,39 @@ async function saveEmailSettings(e) {
     }
   }
 
-  // Visual success feedback
-  const successText = serverSuccess 
-    ? '✓ Saved & Connected to Server!' 
-    : '✓ Saved in Browser Vault!';
+  // Visual status feedback
+  const bannerBg = serverSuccess ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)';
+  const bannerBorder = serverSuccess ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(245, 158, 11, 0.4)';
+  const bannerColor = serverSuccess ? '#34d399' : '#fbbf24';
+  const successText = serverSuccess
+    ? '✓ Saved & Synced to Mail Server!'
+    : `⚠️ Saved locally, but server sync failed (${serverError || 'offline'})`;
 
   if (footerMsg) {
     footerMsg.style.display = 'block';
-    footerMsg.style.background = 'rgba(16, 185, 129, 0.15)';
-    footerMsg.style.border = '1px solid rgba(16, 185, 129, 0.35)';
-    footerMsg.style.color = '#34d399';
+    footerMsg.style.background = bannerBg;
+    footerMsg.style.border = bannerBorder;
+    footerMsg.style.color = bannerColor;
     footerMsg.innerHTML = successText;
-    setTimeout(() => { if (footerMsg) footerMsg.style.display = 'none'; }, 4000);
+    setTimeout(() => { if (footerMsg) footerMsg.style.display = 'none'; }, 5000);
   }
 
   if (msgBox) {
     msgBox.style.display = 'block';
-    msgBox.style.background = 'rgba(16, 185, 129, 0.15)';
-    msgBox.style.border = '1px solid rgba(16, 185, 129, 0.35)';
-    msgBox.style.color = '#34d399';
-    msgBox.innerHTML = `<strong>${successText}</strong> Automatic submission receipt copies will be dispatched to submitters.`;
-    setTimeout(() => { if (msgBox) msgBox.style.display = 'none'; }, 4000);
+    msgBox.style.background = bannerBg;
+    msgBox.style.border = bannerBorder;
+    msgBox.style.color = bannerColor;
+    msgBox.innerHTML = serverSuccess
+      ? `<strong>${successText}</strong> Automatic submission receipt copies are active. Run "Send Test Email" below to verify delivery.`
+      : `<strong>${successText}</strong> Start the Node server and retry so server-side mail dispatch receives your settings.`;
+    setTimeout(() => { if (msgBox) msgBox.style.display = 'none'; }, 5000);
   }
 
-  showLiveToast('Email Settings Saved', successText, '✅');
+  showLiveToast(
+    serverSuccess ? 'Email Settings Saved' : 'Email Sync Warning',
+    successText,
+    serverSuccess ? '✅' : '⚠️'
+  );
 }
 
 async function runEmailTestConnection() {
@@ -8666,23 +8665,14 @@ async function runEmailTestConnection() {
 
   let result = null;
   try {
-    const res = await fetch(getApiUrl('/api/email/test'), {
+    const resp = await fetchApiJson('/api/email/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: testPayload
     });
-    result = await res.json();
+    result = resp.data;
   } catch (err) {
-    try {
-      const res = await fetch('http://localhost:3000/api/email/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: testPayload
-      });
-      result = await res.json();
-    } catch (e2) {
-      result = { success: false, error: err.message };
-    }
+    result = { success: false, error: err.message };
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -8695,16 +8685,23 @@ async function runEmailTestConnection() {
     if (result.previewUrl) {
       previewLink = `<br><a href="${result.previewUrl}" target="_blank" style="color:#60a5fa; text-decoration:underline; font-weight:700;">🔗 View Test Message on Ethereal Sandbox</a>`;
     }
-    box.style.background = 'rgba(16, 185, 129, 0.15)';
-    box.style.border = '1px solid rgba(16, 185, 129, 0.35)';
-    box.style.color = '#34d399';
-    box.innerHTML = `<strong>✓ Verification Email Sent Successfully!</strong><br>Message ID: <code style="font-size:0.75rem;">${result.messageId}</code>${previewLink}<br><span style="font-size:0.8rem; color:#86efac; font-weight:600;">✓ SMTP credentials verified & saved.</span>`;
-    showLiveToast('Test Email Sent', `Verification email dispatched to ${target}`, '✉️');
-    
-    // Automatically save config to localStorage if test succeeded
-    try {
-      localStorage.setItem('nnrg_smtp_config', JSON.stringify({ ...activeConfig, enabled: true }));
-    } catch (e) {}
+    if (result.sandbox || result.simulated) {
+      box.style.background = 'rgba(245, 158, 11, 0.15)';
+      box.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+      box.style.color = '#fbbf24';
+      box.innerHTML = `<strong>🧪 Sandbox Test Completed (Simulated Only)</strong><br>Message ID: <code style="font-size:0.75rem;">${result.messageId}</code>${previewLink}<br><span style="font-size:0.8rem; color:#fde68a;">Note: Sandbox messages do not arrive in real inboxes. Select Hostinger/Gmail/Outlook with your SMTP password for live delivery.</span>`;
+      showLiveToast('Sandbox Test Sent', `Preview generated for ${target}`, '🧪');
+    } else {
+      box.style.background = 'rgba(16, 185, 129, 0.15)';
+      box.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+      box.style.color = '#34d399';
+      box.innerHTML = `<strong>✓ Verification Email Sent to Live Inbox!</strong><br>Message ID: <code style="font-size:0.75rem;">${result.messageId}</code>${previewLink}<br><span style="font-size:0.8rem; color:#86efac; font-weight:600;">✓ Live SMTP credentials verified & saved.</span>`;
+      showLiveToast('Test Email Sent', `Verification email dispatched to ${target}`, '✉️');
+
+      try {
+        localStorage.setItem('nnrg_smtp_config', JSON.stringify({ ...activeConfig, enabled: true }));
+      } catch (e) {}
+    }
     loadRecentEmailDispatches();
   } else {
     box.style.background = 'rgba(239, 68, 68, 0.15)';
@@ -8715,14 +8712,16 @@ async function runEmailTestConnection() {
     let guidance = '';
     if (errorDetail.includes('535') || errorDetail.includes('Authentication failed')) {
       guidance = `<div style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.25); border-radius:6px; font-size:0.8rem; line-height:1.5; color:#fecaca;">
-        <strong style="color:#f87171;">🔑 How to Fix Hostinger 535 Authentication Error:</strong><br>
-        1. <strong>Click the eye icon 👁️</strong> next to the password above to make sure there are no typos or accidental spaces.<br>
-        2. <strong>Password:</strong> Enter the password you use to log in at <a href="https://mail.hostinger.com" target="_blank" style="color:#93c5fd; text-decoration:underline;">mail.hostinger.com</a>.<br>
-        3. <strong>Username:</strong> Must be full email address: <code>priyanka.p@cse.nnrg.edu.in</code>.<br>
-        4. <strong>Alternative:</strong> If you don't know the Hostinger password or access is restricted by IT, select <strong>Google Gmail</strong> preset and use a free 16-character Google App Password.
+        <strong style="color:#f87171;">🔑 How to Fix 535 Authentication Error:</strong><br>
+        1. <strong>Click the eye icon 👁️</strong> next to the password above to verify there are no typos or extra spaces.<br>
+        2. <strong>Hostinger:</strong> Use your <a href="https://mail.hostinger.com" target="_blank" style="color:#93c5fd; text-decoration:underline;">mail.hostinger.com</a> email password with full username (<code>priyanka.p@cse.nnrg.edu.in</code>).<br>
+        3. <strong>Gmail alternative:</strong> Select <strong>Google Gmail</strong> preset and enter a 16-character Google App Password (with 2-Step Verification enabled on Google Account).
       </div>`;
+    } else if (result && result.needsConfig) {
+      guidance = `<div style="margin-top:8px; font-size:0.78rem; color:#fde68a;">Enter your SMTP Password / App Key above, then click <strong>Send Test Email</strong> again.</div>`;
     }
-    box.innerHTML = `<strong>✕ Delivery Failed:</strong> ${errorDetail}${guidance}`;
+    box.innerHTML = `<strong>✕ Delivery Failed:</strong> ${escapeHtml(errorDetail)}${guidance}`;
+    loadRecentEmailDispatches();
   }
 }
 
@@ -8733,27 +8732,25 @@ async function loadRecentEmailDispatches() {
   try {
     let logs = null;
     try {
-      const res = await fetch(getEmailApiUrl('/api/email/dispatches'));
-      if (res.ok) logs = await res.json();
-    } catch (e) {
-      const res = await fetch('http://localhost:3000/api/email/dispatches');
-      if (res.ok) logs = await res.json();
-    }
+      const { res, data } = await fetchApiJson('/api/email/dispatches');
+      if (res.ok) logs = data;
+    } catch (e) {}
 
     if (logs && logs.length > 0) {
       let html = '<div style="display:flex; flex-direction:column; gap:6px;">';
       logs.slice(0, 15).forEach(l => {
         const timeStr = new Date(l.timestamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
         const dateStr = l.timestamp.split('T')[0];
-        const statusColor = l.status === 'SENT' ? '#34d399' : '#f87171';
+        const statusColor = l.status === 'SENT' ? '#34d399' : (l.status === 'SANDBOX' || l.status === 'SIMULATED' ? '#fbbf24' : '#f87171');
         let preview = '';
         if (l.previewUrl) {
           preview = ` &bull; <a href="${l.previewUrl}" target="_blank" style="color:#60a5fa; text-decoration:underline;">Preview</a>`;
         }
+        const errHint = l.error ? ` <span style="color:#fca5a5;">(${escapeHtml(l.error)})</span>` : '';
         html += `<div style="border-bottom:1px dashed rgba(255,255,255,0.08); padding-bottom:4px;">
-          <span style="color:${statusColor}; font-weight:700;">[${l.status}]</span>
+          <span style="color:${statusColor}; font-weight:700;">[${escapeHtml(l.status)}]</span>
           <span style="color:#38bdf8;">${dateStr} ${timeStr}</span>:
-          <strong>${escapeHtml(l.to)}</strong> &bull; Filing: ${l.filingId || 'Test'}${preview}
+          <strong>${escapeHtml(l.to)}</strong> &bull; Filing: ${escapeHtml(l.filingId || 'Test')}${preview}${errHint}
         </div>`;
       });
       html += '</div>';
@@ -8983,23 +8980,14 @@ async function handleSendResetCode(e) {
   try {
     let result = null;
     try {
-      const res = await fetch(getApiUrl('/api/auth/forgot-password'), {
+      const resp = await fetchApiJson('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ emailOrUser })
       });
-      result = await res.json();
+      result = resp.data;
     } catch (fetchErr) {
-      try {
-        const res = await fetch('http://localhost:3000/api/auth/forgot-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ emailOrUser })
-        });
-        result = await res.json();
-      } catch (err2) {
-        result = { success: false, error: fetchErr.message };
-      }
+      result = { success: false, error: fetchErr.message };
     }
 
     if (result && result.success) {
@@ -9090,23 +9078,14 @@ async function handleConfirmPasswordReset(e) {
     });
 
     try {
-      const res = await fetch(getApiUrl('/api/auth/reset-password'), {
+      const resp = await fetchApiJson('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payload
       });
-      result = await res.json();
+      result = resp.data;
     } catch (e1) {
-      try {
-        const res = await fetch('http://localhost:3000/api/auth/reset-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload
-        });
-        result = await res.json();
-      } catch (err2) {
-        result = { success: false, error: e1.message };
-      }
+      result = { success: false, error: e1.message };
     }
 
     if (result && result.success) {
