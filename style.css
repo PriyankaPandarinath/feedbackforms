@@ -7593,7 +7593,7 @@ body.standalone-form-mode .student-portal-banner {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 14px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 @media (max-width: 720px) {
@@ -7602,69 +7602,103 @@ body.standalone-form-mode .student-portal-banner {
   }
 }
 
-.major-batch-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.major-batch-pill {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid rgba(192, 132, 252, 0.3);
-  background: rgba(30, 15, 65, 0.55);
-  color: #e9d5ff;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.major-batch-pill:hover {
-  border-color: #c084fc;
-  background: rgba(124, 58, 237, 0.35);
-  transform: translateY(-1px);
-}
-
-.major-batch-pill.active {
-  background: linear-gradient(135deg, #ec4899, #8b5cf6);
-  border-color: #f472b6;
-  color: #ffffff;
-  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.35);
-}
-
 .major-batch-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(192, 132, 252, 0.25);
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(192, 132, 252, 0.28);
 }
 
-.major-roster-chip {
+.major-roster-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.major-roster-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.major-roster-batch-num {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  color: #ffffff;
+}
+
+.major-roster-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.major-roster-meta {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
   border-radius: 999px;
   font-size: 0.76rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(192, 132, 252, 0.25);
-  color: var(--text-secondary);
-}
-
-.major-roster-chip.is-lead {
-  background: rgba(236, 72, 153, 0.16);
-  border-color: rgba(244, 114, 182, 0.5);
-  color: #fbcfe8;
-}
-
-.major-roster-chip.is-meta {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.4);
-  color: #7dd3fc;
   font-weight: 700;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+}
+
+.major-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.major-roster-card {
+  background: rgba(20, 10, 48, 0.55);
+  border: 1px solid rgba(192, 132, 252, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.major-roster-card.is-lead {
+  background: rgba(236, 72, 153, 0.14);
+  border-color: rgba(244, 114, 182, 0.45);
+}
+
+.major-roster-role {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #c4b5fd;
+}
+
+.major-roster-card.is-lead .major-roster-role {
+  color: #f9a8d4;
+}
+
+.major-roster-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.major-roster-roll {
+  font-family: monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #38bdf8;
 }
 
 [data-theme="light"] .major-batch-selector-box {
@@ -7672,31 +7706,30 @@ body.standalone-form-mode .student-portal-banner {
   border-color: #ddd6fe;
 }
 
-[data-theme="light"] .major-batch-pill {
-  background: #ffffff;
-  border-color: #c4b5fd;
-  color: #5b21b6;
-}
-
-[data-theme="light"] .major-batch-pill.active {
-  background: linear-gradient(135deg, #ec4899, #8b5cf6);
-  color: #ffffff;
-}
-
-[data-theme="light"] .major-roster-chip {
-  background: #ffffff;
-  border-color: #ddd6fe;
-  color: #1e293b;
-}
-
-[data-theme="light"] .major-roster-chip.is-lead {
-  background: #fdf2f8;
-  border-color: #f9a8d4;
-  color: #9d174d;
-}
-
-[data-theme="light"] .major-roster-chip.is-meta {
+[data-theme="light"] .major-roster-meta {
   background: #eff6ff;
   border-color: #bfdbfe;
   color: #1d4ed8;
+}
+
+[data-theme="light"] .major-roster-card {
+  background: #ffffff;
+  border-color: #ddd6fe;
+}
+
+[data-theme="light"] .major-roster-card.is-lead {
+  background: #fdf2f8;
+  border-color: #f9a8d4;
+}
+
+[data-theme="light"] .major-roster-role {
+  color: #6d28d9;
+}
+
+[data-theme="light"] .major-roster-card.is-lead .major-roster-role {
+  color: #be185d;
+}
+
+[data-theme="light"] .major-roster-roll {
+  color: #0284c7;
 }

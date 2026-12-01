@@ -5937,7 +5937,6 @@ function setRadioSelectionAndCard(name, value) {
 
 function initMajorBatchSelector() {
   const sel = document.getElementById('major-batch-select');
-  const pillsEl = document.getElementById('major-batch-pills');
   if (sel) {
     sel.innerHTML = '<option value="">-- Select Batch (1 to 22) or Enter Manually Below --</option>' +
       MAJOR_PROJECT_BATCHES.map(b => {
@@ -5945,27 +5944,50 @@ function initMajorBatchSelector() {
         return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)}) • ${count} Students</option>`;
       }).join('');
   }
-  if (pillsEl) {
-    pillsEl.innerHTML = MAJOR_PROJECT_BATCHES.map(b =>
-      `<button type="button" class="major-batch-pill" data-batch="${b.batch}" onclick="selectMajorBatch('${b.batch}')" title="Batch ${b.batch}: ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)})">B${b.batch}</button>`
-    ).join('');
-  }
 }
 window.initMajorBatchSelector = initMajorBatchSelector;
+
+function renderMajorBatchSummaryCard(entry, activeSec) {
+  const summaryEl = document.getElementById('major-batch-summary');
+  if (!summaryEl || !entry) return;
+  const totalMembers = 1 + entry.members.length;
+  const cards = [
+    { role: '👑 Team Lead', name: entry.lead.name, id: entry.lead.id, isLead: true },
+    ...entry.members.map((m, idx) => ({
+      role: `Member ${idx + 1}`,
+      name: m.name,
+      id: m.id,
+      isLead: false
+    }))
+  ].map(person => `
+    <div class="major-roster-card${person.isLead ? ' is-lead' : ''}">
+      <div class="major-roster-role">${escapeHtml(person.role)}</div>
+      <div class="major-roster-name">${escapeHtml(person.name)}</div>
+      <div class="major-roster-roll">${escapeHtml(person.id)}</div>
+    </div>
+  `).join('');
+
+  summaryEl.style.display = 'block';
+  summaryEl.innerHTML = `
+    <div class="major-roster-header">
+      <div class="major-roster-header-left">
+        <span class="major-roster-batch-num">Batch ${entry.batch}</span>
+        <span class="major-roster-count">${totalMembers} Students</span>
+      </div>
+      <span class="major-roster-meta">IV Year &bull; II Sem &bull; ${escapeHtml(activeSec)}</span>
+    </div>
+    <div class="major-roster-grid">${cards}</div>
+  `;
+}
 
 function selectMajorBatch(batchVal) {
   const num = parseInt(batchVal, 10);
   const sel = document.getElementById('major-batch-select');
   const summaryEl = document.getElementById('major-batch-summary');
-  const pills = document.querySelectorAll('.major-batch-pill');
 
   if (sel && sel.value !== String(batchVal || '')) {
     sel.value = batchVal ? String(batchVal) : '';
   }
-
-  pills.forEach(p => {
-    p.classList.toggle('active', num && p.getAttribute('data-batch') === String(num));
-  });
 
   const entry = MAJOR_PROJECT_BATCHES.find(b => b.batch === num);
   if (!entry) {
@@ -5998,17 +6020,7 @@ function selectMajorBatch(batchVal) {
   setRadioSelectionAndCard('major-year', entry.year || 'Year IV yr');
   setRadioSelectionAndCard('major-sem', entry.semester || 'Sem II');
 
-  if (summaryEl) {
-    const memberBadges = entry.members.map((m, idx) =>
-      `<span class="major-roster-chip">M${idx + 1}: <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.id)})</span>`
-    ).join('');
-    summaryEl.style.display = 'flex';
-    summaryEl.innerHTML = `
-      <span class="major-roster-chip is-lead">👑 Lead: <strong>${escapeHtml(entry.lead.name)}</strong> (${escapeHtml(entry.lead.id)})</span>
-      ${memberBadges}
-      <span class="major-roster-chip is-meta">IV Year • II Sem • ${escapeHtml(activeSec)}</span>
-    `;
-  }
+  renderMajorBatchSummaryCard(entry, activeSec);
 
   if (typeof showLiveToast === 'function') {
     showLiveToast(`Batch ${entry.batch} Loaded`, `${entry.lead.name} + ${entry.members.length} members (${activeSec})`, '👥');
@@ -6022,7 +6034,7 @@ function onMajorSectionChange() {
   if (sel && sel.value && sectionEl) {
     const groupEl = document.getElementById('major-group');
     if (groupEl) groupEl.value = `Batch ${sel.value} (${sectionEl.value})`;
-    const metaChip = document.querySelector('#major-batch-summary .major-roster-chip.is-meta');
+    const metaChip = document.querySelector('#major-batch-summary .major-roster-meta');
     if (metaChip) metaChip.textContent = `IV Year • II Sem • ${sectionEl.value}`;
   }
 }
@@ -6042,7 +6054,6 @@ function resetMajorProjectFormState() {
     summaryEl.style.display = 'none';
     summaryEl.innerHTML = '';
   }
-  document.querySelectorAll('.major-batch-pill').forEach(p => p.classList.remove('active'));
   const sectionEl = document.getElementById('major-section');
   if (sectionEl) sectionEl.value = 'Section A';
   setRadioSelectionAndCard('major-year', 'Year IV yr');
