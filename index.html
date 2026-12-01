@@ -1790,30 +1790,30 @@
           <form id="major-form">
             <div class="form-grid">
 
-              <!-- Project Team Information (1 Team Lead & 3 Team Members) -->
-              <div class="form-section-title">👥 Project Team Information (IV Year • II Sem • Section A — Batches 1 to 22)</div>
+              <!-- Project Team Information -->
+              <div class="form-section-title">👥 Project Team Information (IV Year • II Sem • Section A &amp; B — Batches 1 to 44)</div>
 
-              <!-- Quick Batch / Team Auto-Fill Selector (Batches 1-22) -->
+              <!-- Quick Batch / Team Auto-Fill Selector (Batches 1-44) -->
               <div class="major-batch-selector-box">
                 <div class="major-batch-selector-header">
                   <div>
-                    <span class="major-stage-badge">IV Year • II Sem • Section A</span>
-                    <span class="major-batch-selector-title">Select your Batch / Team (1 to 22)</span>
+                    <span id="major-section-badge" class="major-stage-badge">IV Year • II Sem • Section A &amp; B</span>
+                    <span class="major-batch-selector-title">Select your Batch / Team (1 to 44)</span>
                   </div>
                 </div>
                 <div class="major-batch-controls-grid">
                   <div>
-                    <label class="form-label" for="major-batch-select">Select Batch / Team (1–22) <span style="color:#ef4444;">*</span></label>
+                    <label class="form-label" for="major-batch-select">Select Batch / Team (1–44) <span style="color:#ef4444;">*</span></label>
                     <select class="form-select" id="major-batch-select" onchange="selectMajorBatch(this.value)" required>
-                      <option value="">-- Select Batch (1 to 22) --</option>
+                      <option value="">-- Select Batch (1 to 44) --</option>
                     </select>
                   </div>
                   <div>
                     <label class="form-label" for="major-section">Class Section</label>
                     <select class="form-select" id="major-section" onchange="onMajorSectionChange()">
-                      <option value="Section A" selected>Section A (IV Year II Sem)</option>
-                      <option value="Section B">Section B</option>
-                      <option value="Section C">Section C</option>
+                      <option value="All" selected>All Sections (Batches 1–44)</option>
+                      <option value="Section A">Section A (Batches 1–22)</option>
+                      <option value="Section B">Section B (Batches 23–44)</option>
                     </select>
                   </div>
                 </div>
@@ -7270,7 +7270,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=7.6.0"></script>
+  <script src="app.js?v=7.7.0"></script>
 
 </body>
 </html>
