@@ -7556,3 +7556,147 @@ body.standalone-form-mode .student-portal-banner {
   border-color: #bfdbfe;
   color: #1d4ed8;
 }
+
+/* Major Project Batch 1-22 Quick Selector (IV Year II Sem Section A) */
+.major-batch-selector-box {
+  grid-column: 1 / -1;
+  background: rgba(124, 58, 237, 0.14);
+  border: 1px solid rgba(192, 132, 252, 0.34);
+  border-radius: var(--border-radius-md);
+  padding: 16px 18px;
+  margin-bottom: 6px;
+}
+
+.major-batch-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.major-batch-selector-header > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.major-batch-selector-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.major-batch-controls-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 720px) {
+  .major-batch-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.major-batch-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.major-batch-pill {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  background: rgba(30, 15, 65, 0.55);
+  color: #e9d5ff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.major-batch-pill:hover {
+  border-color: #c084fc;
+  background: rgba(124, 58, 237, 0.35);
+  transform: translateY(-1px);
+}
+
+.major-batch-pill.active {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  border-color: #f472b6;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.35);
+}
+
+.major-batch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(192, 132, 252, 0.25);
+}
+
+.major-roster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(192, 132, 252, 0.25);
+  color: var(--text-secondary);
+}
+
+.major-roster-chip.is-lead {
+  background: rgba(236, 72, 153, 0.16);
+  border-color: rgba(244, 114, 182, 0.5);
+  color: #fbcfe8;
+}
+
+.major-roster-chip.is-meta {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+[data-theme="light"] .major-batch-selector-box {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+[data-theme="light"] .major-batch-pill {
+  background: #ffffff;
+  border-color: #c4b5fd;
+  color: #5b21b6;
+}
+
+[data-theme="light"] .major-batch-pill.active {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  color: #ffffff;
+}
+
+[data-theme="light"] .major-roster-chip {
+  background: #ffffff;
+  border-color: #ddd6fe;
+  color: #1e293b;
+}
+
+[data-theme="light"] .major-roster-chip.is-lead {
+  background: #fdf2f8;
+  border-color: #f9a8d4;
+  color: #9d174d;
+}
+
+[data-theme="light"] .major-roster-chip.is-meta {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}

@@ -5897,6 +5897,137 @@ function handleMajorStageChange(stageVal) {
 }
 window.handleMajorStageChange = handleMajorStageChange;
 
+// ==============================================================================
+// MAJOR PROJECT BATCHES / TEAMS DIRECTORY (IV YEAR • II SEM • SECTION A)
+// ==============================================================================
+const MAJOR_PROJECT_BATCHES = [
+  { batch: 1, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6729', name: 'CHETLA AKSHITHA' }, members: [{ id: '237Z1A6759', name: 'KOLIPAKA RADHIKA' }, { id: '237Z1A6757', name: 'KANUGANTI RUSHIKESH' }] },
+  { batch: 2, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6747', name: 'GUNDE THARUNI' }, members: [{ id: '237Z1A6746', name: 'GUNDAGANI HARIKA' }, { id: '237Z1A6733', name: 'DEVARSHETTI SAIVINITH' }] },
+  { batch: 3, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6719', name: 'BODE MYTHRI' }, members: [{ id: '237Z1A6723', name: 'BUTTI VIKRANTH' }, { id: '237Z1A6736', name: 'ENGILI SAI TEJA' }] },
+  { batch: 4, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6701', name: 'ABHISHEK KUMAR' }, members: [{ id: '237Z1A6712', name: 'ARUKALI ASHOK KUMAR' }, { id: '237Z1A6756', name: 'KANKARAIAH' }] },
+  { batch: 5, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6758', name: 'KALVALA PREETHI REDDY' }, members: [{ id: '237Z1A6706', name: 'ANKUSH' }, { id: '237Z1A6748', name: 'GURRAM SIDDHARTHA' }] },
+  { batch: 6, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6743', name: 'GOURINENI ANUSHA' }, members: [{ id: '237Z1A6739', name: 'GANDHAMOJU VIKAS CHARY' }, { id: '237Z1A6710', name: 'ARE HARSHITH' }] },
+  { batch: 7, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6744', name: 'GUDA ABHIJITH REDDY' }, members: [{ id: '237Z1A6731', name: 'DAGGULA SRIVASTHAV' }, { id: '237Z1A6724', name: 'C VIJAYENDRA' }] },
+  { batch: 8, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6765', name: 'LINGAMPELLY DHATHRIKA' }, members: [{ id: '237Z1A6702', name: 'ADAPA BHANU PAVITHRA' }, { id: '237Z1A6728', name: 'CHEPURI ABHIRAM' }] },
+  { batch: 9, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6717', name: 'BILLA SHASHANTH' }, members: [{ id: '237Z1A6768', name: 'MEDABOYINA SHIVA' }, { id: '237Z1A6703', name: 'ALETI SHIVA KUMAR' }] },
+  { batch: 10, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6751', name: 'JATOTH NAGESH' }, members: [{ id: '237Z1A6740', name: 'GARIMIDI PRATHAP' }, { id: '237Z1A6720', name: 'BOINI AKASH' }, { id: '237Z1A6707', name: 'ANNALDAS VIVEK' }] },
+  { batch: 11, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6730', name: 'CHINTAKINDI MOUNIKA' }, members: [{ id: '237Z1A6738', name: 'GAJULA PREETHI' }, { id: '237Z1A6705', name: 'AMARACHINTHA SANDHYA' }] },
+  { batch: 12, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6752', name: 'JULURI SARWANI' }, members: [{ id: '237Z1A6753', name: 'JUTTU VARSHITA' }, { id: '237Z1A6762', name: 'KUKUTAPU SAI RAM' }] },
+  { batch: 13, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6749', name: 'JAGARAPU HARIKA' }, members: [{ id: '237Z1A6761', name: 'KONTHAM DINESH' }, { id: '237Z1A6709', name: 'ARAGONDA KARTHIK' }] },
+  { batch: 14, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6754', name: 'K PRIYANKA' }, members: [{ id: '237Z1A6732', name: 'DANAM HARI KEERTHANA' }, { id: '237Z1A6760', name: 'KOLUPULA DEEKSHITHA' }] },
+  { batch: 15, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6767', name: 'MARAM ROHITH REDDY' }, members: [{ id: '237Z1A6721', name: 'BOLISHETTI PAVAN' }, { id: '237Z1A6766', name: 'MADASU HITHAISHI VARDAN' }] },
+  { batch: 16, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6763', name: 'LANGARI SATWIKA' }, members: [{ id: '237Z1A6745', name: 'GUNDA SOUMYA' }, { id: '237Z1A6704', name: 'ALLI SANJAY VARDHAN REDDY' }] },
+  { batch: 17, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6713', name: 'AVULA PRANATHI' }, members: [{ id: '237Z1A6727', name: 'CHAPPALA RAJESH' }, { id: '237Z1A6716', name: 'BEGARI POOJITHA' }] },
+  { batch: 18, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6722', name: 'BOMMAGOUNI ANSHU' }, members: [{ id: '237Z1A6737', name: 'ETIKALA AKASH' }, { id: '237Z1A6764', name: 'LINGALA SAHITHI' }] },
+  { batch: 19, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6734', name: 'DIVYA DASARI' }, members: [{ id: '237Z1A6725', name: 'CHAGANTI MANEESH' }, { id: '237Z1A6726', name: 'CHALLA ANVESH' }] },
+  { batch: 20, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6769', name: 'MIRIYANAM KRUTHIKA' }, members: [{ id: '237Z1A6718', name: 'BISSA GOPI' }, { id: '237Z1A6735', name: 'EDARA PRATHEEK' }] },
+  { batch: 21, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6741', name: 'GARREPALLY LAXMI PRASANNA' }, members: [{ id: '237Z1A6742', name: 'GOURAVELLY MAHITHA' }, { id: '237Z1A6715', name: 'BANDELA BHARGAVI' }] },
+  { batch: 22, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', lead: { id: '237Z1A6750', name: 'JAKKULA NAVEENKUMAR' }, members: [{ id: '237Z1A6708', name: 'APPIDI ASHOK REDDY' }, { id: '237Z1A6714', name: 'BALIVADA SAI KIRAN' }] }
+];
+
+function setRadioSelectionAndCard(name, value) {
+  const inputs = document.querySelectorAll(`input[name="${name}"]`);
+  inputs.forEach(input => {
+    const matched = input.value === value;
+    input.checked = matched;
+    const card = input.closest('.ay-radio-card, .ay-checkbox-card');
+    if (card) card.classList.toggle('checked', matched);
+  });
+}
+
+function initMajorBatchSelector() {
+  const sel = document.getElementById('major-batch-select');
+  const pillsEl = document.getElementById('major-batch-pills');
+  if (sel) {
+    sel.innerHTML = '<option value="">-- Select Batch (1 to 22) or Enter Manually Below --</option>' +
+      MAJOR_PROJECT_BATCHES.map(b => {
+        const count = 1 + b.members.length;
+        return `<option value="${b.batch}">Batch ${b.batch} — ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)}) • ${count} Students</option>`;
+      }).join('');
+  }
+  if (pillsEl) {
+    pillsEl.innerHTML = MAJOR_PROJECT_BATCHES.map(b =>
+      `<button type="button" class="major-batch-pill" data-batch="${b.batch}" onclick="selectMajorBatch('${b.batch}')" title="Batch ${b.batch}: ${escapeHtml(b.lead.name)} (${escapeHtml(b.lead.id)})">B${b.batch}</button>`
+    ).join('');
+  }
+}
+window.initMajorBatchSelector = initMajorBatchSelector;
+
+function selectMajorBatch(batchVal) {
+  const num = parseInt(batchVal, 10);
+  const sel = document.getElementById('major-batch-select');
+  const summaryEl = document.getElementById('major-batch-summary');
+  const pills = document.querySelectorAll('.major-batch-pill');
+
+  if (sel && sel.value !== String(batchVal || '')) {
+    sel.value = batchVal ? String(batchVal) : '';
+  }
+
+  pills.forEach(p => {
+    p.classList.toggle('active', num && p.getAttribute('data-batch') === String(num));
+  });
+
+  const entry = MAJOR_PROJECT_BATCHES.find(b => b.batch === num);
+  if (!entry) {
+    if (summaryEl) {
+      summaryEl.style.display = 'none';
+      summaryEl.innerHTML = '';
+    }
+    return;
+  }
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v || '';
+  };
+
+  setVal('major-lead-name', entry.lead.name);
+  setVal('major-lead-id', entry.lead.id);
+  setVal('major-member1-name', entry.members[0]?.name || '');
+  setVal('major-member1-id', entry.members[0]?.id || '');
+  setVal('major-member2-name', entry.members[1]?.name || '');
+  setVal('major-member2-id', entry.members[1]?.id || '');
+  setVal('major-member3-name', entry.members[2]?.name || '');
+  setVal('major-member3-id', entry.members[2]?.id || '');
+
+  const sectionEl = document.getElementById('major-section');
+  if (sectionEl) sectionEl.value = entry.section || 'Section A';
+  const activeSec = sectionEl?.value || entry.section || 'Section A';
+
+  setVal('major-group', `Batch ${entry.batch} (${activeSec})`);
+  setRadioSelectionAndCard('major-year', entry.year || 'Year IV yr');
+  setRadioSelectionAndCard('major-sem', entry.semester || 'Sem II');
+
+  if (summaryEl) {
+    const memberBadges = entry.members.map((m, idx) =>
+      `<span class="major-roster-chip">M${idx + 1}: <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.id)})</span>`
+    ).join('');
+    summaryEl.style.display = 'flex';
+    summaryEl.innerHTML = `
+      <span class="major-roster-chip is-lead">👑 Lead: <strong>${escapeHtml(entry.lead.name)}</strong> (${escapeHtml(entry.lead.id)})</span>
+      ${memberBadges}
+      <span class="major-roster-chip is-meta">IV Year • II Sem • ${escapeHtml(activeSec)}</span>
+    `;
+  }
+
+  if (typeof showLiveToast === 'function') {
+    showLiveToast(`Batch ${entry.batch} Loaded`, `${entry.lead.name} + ${entry.members.length} members (${activeSec})`, '👥');
+  }
+}
+window.selectMajorBatch = selectMajorBatch;
+
+function onMajorSectionChange() {
+  const sel = document.getElementById('major-batch-select');
+  const sectionEl = document.getElementById('major-section');
+  if (sel && sel.value && sectionEl) {
+    const groupEl = document.getElementById('major-group');
+    if (groupEl) groupEl.value = `Batch ${sel.value} (${sectionEl.value})`;
+    const metaChip = document.querySelector('#major-batch-summary .major-roster-chip.is-meta');
+    if (metaChip) metaChip.textContent = `IV Year • II Sem • ${sectionEl.value}`;
+  }
+}
+window.onMajorSectionChange = onMajorSectionChange;
+
 function resetMajorProjectFormState() {
   state.uploadedFile = null;
   if (state.uploadedFilesByCategory) state.uploadedFilesByCategory.major = null;
@@ -5904,6 +6035,18 @@ function resetMajorProjectFormState() {
   if (fileInput) fileInput.value = '';
   const prog = document.getElementById('major-progress-container');
   if (prog) prog.style.display = 'none';
+  const batchSel = document.getElementById('major-batch-select');
+  if (batchSel) batchSel.value = '';
+  const summaryEl = document.getElementById('major-batch-summary');
+  if (summaryEl) {
+    summaryEl.style.display = 'none';
+    summaryEl.innerHTML = '';
+  }
+  document.querySelectorAll('.major-batch-pill').forEach(p => p.classList.remove('active'));
+  const sectionEl = document.getElementById('major-section');
+  if (sectionEl) sectionEl.value = 'Section A';
+  setRadioSelectionAndCard('major-year', 'Year IV yr');
+  setRadioSelectionAndCard('major-sem', 'Sem II');
   handleMajorStageChange();
 }
 window.resetMajorProjectFormState = resetMajorProjectFormState;
@@ -5957,10 +6100,12 @@ function submitMajorProject(e) {
   const title = (document.getElementById('major-title')?.value || '').trim() || `Major Project - ${leadName}`;
   const guide = (document.getElementById('major-guide')?.value || '').trim() || 'Project Supervisor';
   const group = (document.getElementById('major-group')?.value || '').trim();
+  const batchNumber = (document.getElementById('major-batch-select')?.value || '').trim();
+  const section = (document.getElementById('major-section')?.value || 'Section A').trim();
   const comments = (document.getElementById('major-comments')?.value || '').trim() || 'Major project thesis and implementation documentation.';
   const academicYear = getSelectedAcademicYears('major-ay');
   const year = getSelectedRadioValue('major-year', 'Year IV yr');
-  const semester = getSelectedRadioValue('major-sem', 'Sem I');
+  const semester = getSelectedRadioValue('major-sem', 'Sem II');
 
   // Collect dynamic stage-specific responses
   const stageDetails = {};
@@ -6002,6 +6147,8 @@ function submitMajorProject(e) {
     academicYear: academicYear,
     year: year,
     semester: semester,
+    section: section,
+    batchNumber: batchNumber,
     stageDetails: stageDetails,
     studentName: leadName,
     studentId: leadId,
@@ -6017,7 +6164,7 @@ function submitMajorProject(e) {
     date: today,
     status: 'pending',
     fileName: uploadedMajorName || 'major_project_filing.pdf',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Section: ${section} | Stage: ${subcategory} | Supervisor: ${guide}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
     reviewNotes: ''
   };
 
@@ -7628,6 +7775,7 @@ function initializeFormDefaults() {
   // Initialize Domain Preferences Dropdown for Mini Project, Major Project Stages & 5 FDP Speakers
   try {
     populateDomainDropdowns('mini', true);
+    initMajorBatchSelector();
     handleMajorStageChange();
     populateFdpSpeakerDropdowns(true);
   } catch (e) {
