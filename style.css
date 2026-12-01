@@ -1743,12 +1743,10 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
   margin-bottom: 16px;
   padding: 14px 16px;
   background: var(--bg-card);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-md);
   position: relative;
-  z-index: 10;
+  z-index: 60;
 }
 
 .vault-search-row {
@@ -1774,7 +1772,187 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
   gap: 10px;
   width: 100%;
   position: relative;
-  z-index: 11;
+  z-index: 65;
+}
+
+/* Custom Reliable Glassmorphic Dropdowns for Filing Vault */
+.vault-custom-dropdown {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.vault-native-select-hidden {
+  position: absolute !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+.vault-dropdown-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 10px 14px;
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  text-align: left;
+}
+
+.vault-dropdown-trigger:hover {
+  border-color: #c084fc;
+  box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.2);
+}
+
+.vault-custom-dropdown.open .vault-dropdown-trigger {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.35);
+}
+
+.vault-dropdown-trigger-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.vault-dropdown-chevron {
+  width: 16px;
+  height: 16px;
+  stroke: #c084fc;
+  stroke-width: 2.5;
+  fill: none;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.vault-custom-dropdown.open .vault-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.vault-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 330px;
+  overflow-y: auto;
+  background: #201046;
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  border-radius: var(--border-radius-md);
+  padding: 6px;
+  box-shadow: 0 18px 40px -8px rgba(10, 4, 28, 0.85);
+  z-index: 9999;
+}
+
+.vault-custom-dropdown.open .vault-dropdown-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vault-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #e9d5ff;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vault-dropdown-item:hover {
+  background: rgba(124, 58, 237, 0.35);
+  color: #ffffff;
+}
+
+.vault-dropdown-item.selected {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.6), rgba(99, 102, 241, 0.5));
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.vault-dropdown-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-dropdown-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vault-dropdown-item-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.22);
+  color: #f3e8ff;
+}
+
+.vault-dropdown-item.is-zero {
+  opacity: 0.62;
+}
+
+[data-theme="light"] .vault-dropdown-trigger {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+[data-theme="light"] .vault-dropdown-menu {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.18);
+}
+
+[data-theme="light"] .vault-dropdown-item {
+  color: #334155;
+}
+
+[data-theme="light"] .vault-dropdown-item:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+[data-theme="light"] .vault-dropdown-item.selected {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+[data-theme="light"] .vault-dropdown-item-count {
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .vault-count-badge {

@@ -4323,8 +4323,142 @@ function updateVaultCategoryOptionCounts() {
     const val = opt.value;
     const baseLabel = catLabels[val] || opt.text.replace(/\s*\(\d+\)$/, '');
     const c = counts[val] || 0;
-    opt.textContent = `${baseLabel} (${c})`;
+    const nextText = `${baseLabel} (${c})`;
+    if (opt.textContent !== nextText) {
+      opt.textContent = nextText;
+    }
   });
+}
+
+function closeAllVaultDropdowns() {
+  ['vault-cat-dropdown', 'vault-status-dropdown'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('open');
+  });
+  ['vault-cat-trigger', 'vault-status-trigger'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+window.closeAllVaultDropdowns = closeAllVaultDropdowns;
+
+function toggleVaultCustomDropdown(type, event) {
+  if (event) event.stopPropagation();
+  const targetId = type === 'status' ? 'vault-status-dropdown' : 'vault-cat-dropdown';
+  const triggerId = type === 'status' ? 'vault-status-trigger' : 'vault-cat-trigger';
+  const otherId = type === 'status' ? 'vault-cat-dropdown' : 'vault-status-dropdown';
+  const otherTriggerId = type === 'status' ? 'vault-cat-trigger' : 'vault-status-trigger';
+
+  const targetEl = document.getElementById(targetId);
+  const triggerBtn = document.getElementById(triggerId);
+  const otherEl = document.getElementById(otherId);
+  const otherBtn = document.getElementById(otherTriggerId);
+
+  if (otherEl) otherEl.classList.remove('open');
+  if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+
+  if (targetEl) {
+    const isOpen = targetEl.classList.toggle('open');
+    if (triggerBtn) triggerBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
+}
+window.toggleVaultCustomDropdown = toggleVaultCustomDropdown;
+
+function selectVaultCustomCategory(val) {
+  closeAllVaultDropdowns();
+  handleVaultCategoryChange(val);
+}
+window.selectVaultCustomCategory = selectVaultCustomCategory;
+
+function selectVaultCustomStatus(val) {
+  closeAllVaultDropdowns();
+  const statInput = document.getElementById('filter-status');
+  if (statInput && statInput.value !== val) {
+    statInput.value = val;
+  }
+  renderVault();
+}
+window.selectVaultCustomStatus = selectVaultCustomStatus;
+
+function syncVaultCustomDropdowns(allFilings, activeFilings, activeCategory, activeStatus) {
+  const catCounts = { all: activeFilings.length };
+  activeFilings.forEach(f => {
+    if (f && f.category) catCounts[f.category] = (catCounts[f.category] || 0) + 1;
+  });
+
+  const catTriggerText = document.getElementById('vault-cat-trigger-text');
+  const catMenu = document.getElementById('vault-cat-menu');
+  const activeCatMeta = activeCategory === 'all'
+    ? { label: 'All Categories', icon: '📂' }
+    : (VAULT_CATEGORY_META[activeCategory] || { label: activeCategory.toUpperCase(), icon: '📄' });
+
+  if (catTriggerText) {
+    catTriggerText.textContent = `${activeCatMeta.icon} ${activeCatMeta.label} (${catCounts[activeCategory] || 0})`;
+  }
+
+  if (catMenu) {
+    const orderedCats = [...VAULT_CATEGORY_ORDER];
+    Object.keys(catCounts).forEach(cat => {
+      if (cat !== 'all' && !orderedCats.includes(cat)) orderedCats.push(cat);
+    });
+
+    const catItems = [
+      { key: 'all', icon: '📂', label: 'All Categories', count: catCounts.all || 0 },
+      ...orderedCats.map(cat => {
+        const meta = VAULT_CATEGORY_META[cat] || { label: cat.toUpperCase(), icon: '📄' };
+        return { key: cat, icon: meta.icon, label: meta.label, count: catCounts[cat] || 0 };
+      })
+    ];
+
+    catMenu.innerHTML = catItems.map(item => `
+      <button type="button" role="option" aria-selected="${activeCategory === item.key}" class="vault-dropdown-item ${activeCategory === item.key ? 'selected' : ''} ${item.count === 0 && item.key !== 'all' ? 'is-zero' : ''}" onclick="selectVaultCustomCategory('${escapeHtml(item.key)}')">
+        <span class="vault-dropdown-item-left">
+          <span>${item.icon}</span>
+          <span>${escapeHtml(item.label)}</span>
+        </span>
+        <span class="vault-dropdown-item-right">
+          <span class="vault-dropdown-item-count">${item.count}</span>
+          ${activeCategory === item.key ? '<span>✓</span>' : ''}
+        </span>
+      </button>
+    `).join('');
+  }
+
+  const deletedCount = allFilings.filter(f => Boolean(f && (f.isDeleted || f.isdelete))).length;
+  const pendingCount = activeFilings.filter(f => f && f.status === 'pending').length;
+  const approvedCount = activeFilings.filter(f => f && f.status === 'approved').length;
+  const rejectedCount = activeFilings.filter(f => f && f.status === 'rejected').length;
+
+  const statusItems = [
+    { key: 'all', icon: '📋', label: 'All Active Records', count: activeFilings.length },
+    { key: 'pending', icon: '⏳', label: 'Pending Review', count: pendingCount },
+    { key: 'approved', icon: '✅', label: 'Approved', count: approvedCount },
+    { key: 'rejected', icon: '⚠️', label: 'Needs Improvement', count: rejectedCount },
+    { key: 'deleted', icon: '🗑️', label: 'Deleted Records (isDeleted)', count: deletedCount }
+  ];
+
+  const activeStatMeta = statusItems.find(s => s.key === activeStatus) || statusItems[0];
+  const statTriggerText = document.getElementById('vault-status-trigger-text');
+  const statMenu = document.getElementById('vault-status-menu');
+
+  if (statTriggerText) {
+    statTriggerText.textContent = `${activeStatMeta.icon} ${activeStatMeta.label} (${activeStatMeta.count})`;
+  }
+
+  if (statMenu) {
+    statMenu.innerHTML = statusItems.map(item => `
+      <button type="button" role="option" aria-selected="${activeStatus === item.key}" class="vault-dropdown-item ${activeStatus === item.key ? 'selected' : ''}" onclick="selectVaultCustomStatus('${escapeHtml(item.key)}')">
+        <span class="vault-dropdown-item-left">
+          <span>${item.icon}</span>
+          <span>${escapeHtml(item.label)}</span>
+        </span>
+        <span class="vault-dropdown-item-right">
+          <span class="vault-dropdown-item-count">${item.count}</span>
+          ${activeStatus === item.key ? '<span>✓</span>' : ''}
+        </span>
+      </button>
+    `).join('');
+  }
 }
 
 function getFilingSummarySubtitle(item) {
@@ -4661,7 +4795,7 @@ function renderVault() {
     state.filings = JSON.parse(JSON.stringify(INITIAL_FILINGS));
   }
 
-  // Update dynamic counts in category dropdown options & category strip
+  // Update dynamic counts in category dropdown options, custom dropdowns & category strip
   try {
     updateVaultCategoryOptionCounts();
   } catch (e) {}
@@ -4671,6 +4805,7 @@ function renderVault() {
 
   try {
     renderVaultCategoryStrip(activeFilingsList, categoryFilter);
+    syncVaultCustomDropdowns(state.filings || [], activeFilingsList, categoryFilter, statusFilter);
   } catch (e) {}
 
   const filtered = state.filings.filter(item => {
@@ -7406,14 +7541,19 @@ function setupEventListeners() {
   const filterCat = document.getElementById('filter-category');
   if (filterCat) {
     filterCat.addEventListener('change', (e) => handleVaultCategoryChange(e.target.value));
-    filterCat.addEventListener('input', (e) => handleVaultCategoryChange(e.target.value));
   }
 
   const filterStatus = document.getElementById('filter-status');
   if (filterStatus) {
     filterStatus.addEventListener('change', renderVault);
-    filterStatus.addEventListener('input', renderVault);
   }
+
+  // Close custom Vault dropdowns when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.vault-custom-dropdown')) {
+      closeAllVaultDropdowns();
+    }
+  });
 
   // Rating table mobile touch helper: tapping anywhere in the cell selects radio option
   document.addEventListener('click', (e) => {
@@ -7427,9 +7567,10 @@ function setupEventListeners() {
     }
   });
 
-  // Global Escape key dismisses modals and mobile menu drawer
+  // Global Escape key dismisses modals, dropdowns, and mobile menu drawer
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeAllVaultDropdowns();
       closeDetailModal();
       closeReviewModal();
       closeCloudSyncModal();

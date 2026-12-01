@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=5.1.0">
+  <link rel="stylesheet" href="style.css?v=5.2.0">
 </head>
 <body>
 
@@ -6406,32 +6406,48 @@
           </div>
 
           <div class="vault-filters">
-            <select class="filter-select" id="filter-category" onchange="handleVaultCategoryChange(this.value)" oninput="handleVaultCategoryChange(this.value)" title="Filter records by form category">
-              <option value="all">All Categories</option>
-              <option value="feedback">Feedback Reports</option>
-              <option value="mini">Mini Projects</option>
-              <option value="major">Major Projects</option>
-              <option value="alumni">Alumni Feedback</option>
-              <option value="employer">Employer Feedback</option>
-              <option value="facilities">Facilities Feedback</option>
-              <option value="admin">Administration Feedback</option>
-              <option value="exit">Graduate's Exit Survey</option>
-              <option value="parents">Parents Feedback</option>
-              <option value="internship">Internship Feedback</option>
-              <option value="hackathon">Hackathon Feedback</option>
-              <option value="iv">Industrial Visit Feedback</option>
-              <option value="guest-lecture">Guest Lecture Feedback</option>
-              <option value="workshop">Workshop Feedback</option>
-              <option value="fdp">Faculty Development Programme (FDP)</option>
-            </select>
+            <!-- Custom Interactive Category Dropdown (synced with #filter-category) -->
+            <div class="vault-custom-dropdown" id="vault-cat-dropdown">
+              <button type="button" class="vault-dropdown-trigger" id="vault-cat-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="toggleVaultCustomDropdown('cat', event)">
+                <span class="vault-dropdown-trigger-text" id="vault-cat-trigger-text">📂 All Categories (990)</span>
+                <svg class="vault-dropdown-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="vault-dropdown-menu" id="vault-cat-menu" role="listbox"></div>
+              <select class="filter-select vault-native-select-hidden" id="filter-category" aria-hidden="true" tabindex="-1">
+                <option value="all">All Categories</option>
+                <option value="feedback">Feedback Reports</option>
+                <option value="mini">Mini Projects</option>
+                <option value="major">Major Projects</option>
+                <option value="alumni">Alumni Feedback</option>
+                <option value="employer">Employer Feedback</option>
+                <option value="facilities">Facilities Feedback</option>
+                <option value="admin">Administration Feedback</option>
+                <option value="exit">Graduate's Exit Survey</option>
+                <option value="parents">Parents Feedback</option>
+                <option value="internship">Internship Feedback</option>
+                <option value="hackathon">Hackathon Feedback</option>
+                <option value="iv">Industrial Visit Feedback</option>
+                <option value="guest-lecture">Guest Lecture Feedback</option>
+                <option value="workshop">Workshop Feedback</option>
+                <option value="fdp">Faculty Development Programme (FDP)</option>
+              </select>
+            </div>
 
-            <select class="filter-select" id="filter-status" onchange="renderVault()" oninput="renderVault()" title="Filter records by review status">
-              <option value="all">All Active Records</option>
-              <option value="pending">Pending Review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Needs Improvement</option>
-              <option value="deleted">🗑️ Deleted Records (isDeleted)</option>
-            </select>
+            <!-- Custom Interactive Status Dropdown (synced with #filter-status) -->
+            <div class="vault-custom-dropdown" id="vault-status-dropdown">
+              <button type="button" class="vault-dropdown-trigger" id="vault-status-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="toggleVaultCustomDropdown('status', event)">
+                <span class="vault-dropdown-trigger-text" id="vault-status-trigger-text">📋 All Active Records</span>
+                <svg class="vault-dropdown-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="vault-dropdown-menu" id="vault-status-menu" role="listbox"></div>
+              <select class="filter-select vault-native-select-hidden" id="filter-status" aria-hidden="true" tabindex="-1">
+                <option value="all">All Active Records</option>
+                <option value="pending">Pending Review</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Needs Improvement</option>
+                <option value="deleted">🗑️ Deleted Records (isDeleted)</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -7349,7 +7365,7 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=6.6.0"></script>
+  <script src="app.js?v=6.7.0"></script>
 
 </body>
 </html>
