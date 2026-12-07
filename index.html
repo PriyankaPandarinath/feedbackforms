@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=6.0.0">
+  <link rel="stylesheet" href="style.css?v=6.1.0">
 </head>
 <body>
 
@@ -57,10 +57,19 @@
 
       <!-- Login Form Card -->
       <div class="login-card">
+        <div class="login-role-tabs" role="tablist" aria-label="Select Sign In Portal">
+          <button type="button" class="login-role-tab active" id="login-tab-admin" role="tab" aria-selected="true" onclick="selectLoginRole('admin')">
+            <span>👑 Super Administrator</span>
+          </button>
+          <button type="button" class="login-role-tab" id="login-tab-lead" role="tab" aria-selected="false" onclick="selectLoginRole('lead')">
+            <span>👥 Major Project Team Lead</span>
+          </button>
+        </div>
+
         <div class="login-card-header">
           <div class="login-badge-pill" id="login-active-badge">👑 Super Administrator Portal</div>
           <h2 class="login-card-title" id="login-form-title">Super Administrator Sign In</h2>
-          <p class="login-card-subtitle" id="login-form-desc">Restricted Access: Strictly reserved for Mrs. Priyanka Pandarinath (priyanka.p@cse.nnrg.edu.in). Students and respondents do not need to sign in.</p>
+          <p class="login-card-subtitle" id="login-form-desc">Restricted Access: Reserved for Super Administrator (priyanka.p@cse.nnrg.edu.in) or verified Major Project Batch Team Leads.</p>
         </div>
 
         <div id="login-error-alert" class="login-alert-banner" style="display: none;"></div>
@@ -94,7 +103,7 @@
           <div class="login-options-row">
             <label class="login-remember-me">
               <input type="checkbox" id="login-remember-check" checked />
-              <span>Remember SuperAdmin session</span>
+              <span id="login-remember-label">Remember SuperAdmin session</span>
             </label>
             <a href="javascript:void(0)" onclick="openForgotPasswordModal()" class="login-forgot-link">Forgot Password?</a>
           </div>
@@ -326,7 +335,7 @@
                 </div>
               </div>
               <div class="dropdown-divider"></div>
-              <button type="button" class="dropdown-menu-item-btn" onclick="openProfileSettingsModal()">
+              <button type="button" class="dropdown-menu-item-btn" id="dropdown-edit-profile-btn" onclick="openProfileSettingsModal()">
                 <svg viewBox="0 0 24 24" class="dropdown-item-icon"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 <div class="dropdown-item-text">
                   <span class="dropdown-item-title">Edit Profile Details</span>
@@ -334,8 +343,8 @@
                 </div>
                 <span class="dropdown-item-arrow">›</span>
               </button>
-              <div class="dropdown-divider"></div>
-              <button type="button" class="dropdown-menu-item-btn" onclick="openEmailSettingsModal()">
+              <div class="dropdown-divider" id="dropdown-edit-profile-divider"></div>
+              <button type="button" class="dropdown-menu-item-btn" id="dropdown-email-settings-btn" onclick="openEmailSettingsModal()">
                 <svg viewBox="0 0 24 24" class="dropdown-item-icon" style="stroke: #38bdf8; fill: none; stroke-width: 2;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 <div class="dropdown-item-text">
                   <span class="dropdown-item-title">Email Service &amp; SMTP</span>
@@ -1799,6 +1808,7 @@
                   <div>
                     <span id="major-section-badge" class="major-stage-badge">IV Year • II Sem • Section A &amp; B</span>
                     <span class="major-batch-selector-title">Select your Batch / Team (1 to 44)</span>
+                    <span id="major-lead-lock-hint" class="major-lead-lock-hint" style="display: none;"></span>
                   </div>
                 </div>
                 <div class="major-batch-controls-grid">
@@ -7265,7 +7275,8 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=7.9.0"></script>
+  <script src="major-batches.js?v=1.0.0"></script>
+  <script src="app.js?v=8.0.0"></script>
 
 </body>
 </html>

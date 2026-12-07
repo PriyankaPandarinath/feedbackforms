@@ -1,10 +1,11 @@
 // Service Worker for NNRG Filing Vault PWA
-const CACHE_NAME = 'filing-vault-pwa-v4.1.0';
+const CACHE_NAME = 'filing-vault-pwa-v4.2.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/style.css?v=6.0.0',
-  '/app.js?v=7.9.0',
+  '/style.css?v=6.1.0',
+  '/major-batches.js?v=1.0.0',
+  '/app.js?v=8.0.0',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',

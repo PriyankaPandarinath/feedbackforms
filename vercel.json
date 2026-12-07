@@ -12,6 +12,7 @@
           "index.html",
           "database.json",
           "admin_profile.json",
+          "major-batches.js",
           "supabase-config.js",
           "email-service.js",
           "generate-png-icons.js",

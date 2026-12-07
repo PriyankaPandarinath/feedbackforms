@@ -30,6 +30,7 @@ try {
 const secureStorage = require('./secure-storage');
 const emailService = require('./email-service');
 const pngIconGen = require('./generate-png-icons');
+const majorBatches = require('./major-batches');
 const DB_FILE = secureStorage.DB_FILE;
 
 // 10 PROJECT DOMAINS
@@ -1126,17 +1127,17 @@ app.post(['/api/auth/reject-user', '/api/users/reject'], (req, res) => {
   res.json({ success: true, message: `Rejected registration for ${target.name}`, user: target });
 });
 
-// Strict Super Administrator Only Login Endpoint
+// Super Administrator & Major Project Team Lead Login Endpoint
 app.post(['/api/auth/login', '/api/login'], (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) {
-    return res.status(400).json({ success: false, error: 'Username/email and password are required.' });
+    return res.status(400).json({ success: false, error: 'Username/Roll Number and password are required.' });
   }
 
   const uInput = String(username).trim().toLowerCase();
   const pInput = String(password).trim();
 
-  // 1. Strict Super Administrator Check
+  // 1. Check Super Administrator
   const adminUser = (adminProfile.username || 'admin').toLowerCase();
   const adminEmail = (adminProfile.email || 'priyanka.p@cse.nnrg.edu.in').toLowerCase();
   const adminId = (adminProfile.id || 'adm-001').toLowerCase();
@@ -1150,32 +1151,49 @@ app.post(['/api/auth/login', '/api/login'], (req, res) => {
     uInput === 'priyanka.p@cse.nnrg.edu.in'
   );
 
-  if (!isSuperAdmin) {
-    return res.status(403).json({
-      success: false,
-      error: 'Access Denied: Portal login is strictly restricted to Super Administrator Mrs. Priyanka Pandarinath (priyanka.p@cse.nnrg.edu.in).'
-    });
-  }
-
-  const validPasses = [adminProfile.password, 'Murali@1990', 'admin123'].filter(Boolean);
-  if (validPasses.includes(pInput)) {
-    return res.json({
-      success: true,
-      user: {
-        id: adminProfile.id || 'ADM-001',
-        username: adminProfile.username || 'admin',
-        name: adminProfile.name || 'Mrs. Priyanka Pandarinath',
-        role: 'admin',
-        email: adminProfile.email || 'priyanka.p@cse.nnrg.edu.in',
-        avatar: adminProfile.avatar || 'PP',
-        badgeText: 'Super Administrator',
-        roleTitle: adminProfile.roleTitle || 'Assistant Professor',
-        department: adminProfile.department || 'Department of CSE-Data Science'
-      }
-    });
-  } else {
+  if (isSuperAdmin) {
+    const validPasses = [adminProfile.password, 'Murali@1990', 'admin123'].filter(Boolean);
+    if (validPasses.includes(pInput)) {
+      return res.json({
+        success: true,
+        user: {
+          id: adminProfile.id || 'ADM-001',
+          username: adminProfile.username || 'admin',
+          name: adminProfile.name || 'Mrs. Priyanka Pandarinath',
+          role: 'admin',
+          email: adminProfile.email || 'priyanka.p@cse.nnrg.edu.in',
+          avatar: adminProfile.avatar || 'PP',
+          badgeText: 'Super Administrator',
+          roleTitle: adminProfile.roleTitle || 'Assistant Professor',
+          department: adminProfile.department || 'Department of CSE-Data Science'
+        }
+      });
+    }
     return res.status(401).json({ success: false, error: 'Incorrect administrator password entered. Click "Forgot Password?" to reset via your registered email.' });
   }
+
+  // 2. Check Major Project Team Leads (Batches 1-44) — strictly blocks non-lead members
+  const leadAuth = majorBatches.authenticateMajorLead(username, password);
+  if (leadAuth.status === 'authenticated') {
+    secureStorage.logSecurityEvent({
+      action: 'TEAM_LEAD_LOGIN',
+      user: `${leadAuth.user.name} (${leadAuth.user.id})`,
+      ip: req.ip,
+      details: `Batch ${leadAuth.user.batchNumber} (${leadAuth.user.section}) Team Lead signed in`
+    });
+    return res.json({ success: true, user: leadAuth.user });
+  }
+  if (leadAuth.status === 'wrong_password') {
+    return res.status(401).json({ success: false, error: leadAuth.error });
+  }
+  if (leadAuth.status === 'member_blocked') {
+    return res.status(403).json({ success: false, error: leadAuth.error });
+  }
+
+  return res.status(403).json({
+    success: false,
+    error: 'Access Denied: Login is restricted to Super Administrator or Major Project Team Leads (Batches 1–44).'
+  });
 });
 
 // API to view / download official PDF document for any filing (e.g. when clicked in Excel or browser)

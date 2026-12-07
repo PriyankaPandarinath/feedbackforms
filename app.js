@@ -1942,12 +1942,81 @@ async function loadStoredAdminProfile() {
 }
 loadStoredAdminProfile();
 
+function isAdminUser(user = currentUser) {
+  return Boolean(user && user.role === 'admin');
+}
+
+function isTeamLeadUser(user = currentUser) {
+  return Boolean(user && user.role === 'lead' && Number(user.batchNumber) > 0);
+}
+
+function getMajorProjectBatches() {
+  return (typeof window !== 'undefined' && Array.isArray(window.MAJOR_PROJECT_BATCHES))
+    ? window.MAJOR_PROJECT_BATCHES
+    : [];
+}
+
+function isFilingOwnedByLead(item, user = currentUser) {
+  if (!item || !isTeamLeadUser(user)) return false;
+  if (String(item.category || '').toLowerCase() !== 'major') return false;
+  const batchNum = Number(user.batchNumber);
+  const leadId = String(user.id || user.username || '').trim().toUpperCase();
+  const itemStudentId = String(item.studentId || '').trim().toUpperCase();
+  if (leadId && itemStudentId === leadId) return true;
+  const grp = String(item.groupName || item.group || '');
+  const m = grp.match(/\bBatch\s+(\d+)\b/i);
+  if (m && Number(m[1]) === batchNum) return true;
+  return false;
+}
+
+function lockMajorBatchForLead() {
+  const sel = document.getElementById('major-batch-select');
+  const hintEl = document.getElementById('major-lead-lock-hint');
+  if (isTeamLeadUser()) {
+    const batchStr = String(currentUser.batchNumber);
+    if (sel) {
+      if (sel.value !== batchStr && typeof selectMajorBatch === 'function') {
+        selectMajorBatch(batchStr);
+      }
+      sel.disabled = true;
+      sel.title = `Locked to Batch ${batchStr} (${currentUser.name})`;
+    }
+    if (hintEl) {
+      hintEl.style.display = 'inline-flex';
+      hintEl.textContent = `🔒 Locked to Batch ${batchStr} (${currentUser.id})`;
+    }
+  } else {
+    if (sel) {
+      sel.disabled = false;
+      sel.title = '';
+    }
+    if (hintEl) hintEl.style.display = 'none';
+  }
+}
+
 function getStoredAuthUser() {
   try {
     const saved = localStorage.getItem('vault_auth_user');
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && (parsed.id || parsed.username || parsed.role)) {
+      if (parsed && parsed.role === 'lead') {
+        const batches = getMajorProjectBatches();
+        const leadKey = String(parsed.username || parsed.id || '').trim().toUpperCase();
+        const batchNum = Number(parsed.batchNumber);
+        const entry = batches.find(b =>
+          (batchNum && b.batch === batchNum) ||
+          (leadKey && b.lead && String(b.lead.id || '').toUpperCase() === leadKey)
+        );
+        if (entry && typeof window !== 'undefined' && typeof window.buildMajorLeadUser === 'function') {
+          const rebuilt = window.buildMajorLeadUser(entry);
+          try {
+            localStorage.setItem('vault_auth_user', JSON.stringify(rebuilt));
+          } catch (e) {}
+          return rebuilt;
+        }
+        return null;
+      }
+      if (parsed && (parsed.role === 'admin' || parsed.id || parsed.username)) {
         SYSTEM_USERS[0].allowedTabs = [...ALL_SYSTEM_PORTALS];
         try {
           localStorage.setItem('vault_auth_user', JSON.stringify(SYSTEM_USERS[0]));
@@ -1962,7 +2031,51 @@ function getStoredAuthUser() {
 }
 
 function selectLoginRole(role) {
-  selectedLoginRole = 'admin';
+  const normalized = role === 'lead' ? 'lead' : 'admin';
+  selectedLoginRole = normalized;
+
+  const adminTab = document.getElementById('login-tab-admin');
+  const leadTab = document.getElementById('login-tab-lead');
+  const badgeEl = document.getElementById('login-active-badge');
+  const titleEl = document.getElementById('login-form-title');
+  const descEl = document.getElementById('login-form-desc');
+  const userLabelEl = document.getElementById('login-user-label');
+  const userInput = document.getElementById('login-username');
+  const pwdInput = document.getElementById('login-password');
+  const remLabel = document.getElementById('login-remember-label');
+  const btnText = document.getElementById('login-btn-text');
+  const errEl = document.getElementById('login-error-alert');
+
+  if (errEl) errEl.style.display = 'none';
+
+  if (adminTab) {
+    adminTab.classList.toggle('active', normalized === 'admin');
+    adminTab.setAttribute('aria-selected', normalized === 'admin' ? 'true' : 'false');
+  }
+  if (leadTab) {
+    leadTab.classList.toggle('active', normalized === 'lead');
+    leadTab.setAttribute('aria-selected', normalized === 'lead' ? 'true' : 'false');
+  }
+
+  if (normalized === 'lead') {
+    if (badgeEl) badgeEl.textContent = '👥 Major Project Team Lead Portal';
+    if (titleEl) titleEl.textContent = 'Team Lead Sign In';
+    if (descEl) descEl.textContent = 'Exclusively for the 44 Major Project Batch Team Leads (Batches 1–44). Use your Roll Number as both Username and Default Password. Non-lead team members do not need separate logins.';
+    if (userLabelEl) userLabelEl.textContent = 'Team Lead Roll Number';
+    if (userInput) userInput.placeholder = 'e.g. 237Z1A6729 (Team Lead Roll No)';
+    if (pwdInput) pwdInput.placeholder = 'Default password = Roll Number (e.g. 237Z1A6729)';
+    if (remLabel) remLabel.textContent = 'Remember Team Lead session';
+    if (btnText) btnText.textContent = 'Sign In as Team Lead';
+  } else {
+    if (badgeEl) badgeEl.textContent = '👑 Super Administrator Portal';
+    if (titleEl) titleEl.textContent = 'Super Administrator Sign In';
+    if (descEl) descEl.textContent = 'Restricted Access: Reserved for Super Administrator (priyanka.p@cse.nnrg.edu.in) or verified Major Project Batch Team Leads.';
+    if (userLabelEl) userLabelEl.textContent = 'SuperAdmin Username / Email';
+    if (userInput) userInput.placeholder = 'priyanka.p@cse.nnrg.edu.in / admin / superadmin';
+    if (pwdInput) pwdInput.placeholder = 'Enter password';
+    if (remLabel) remLabel.textContent = 'Remember SuperAdmin session';
+    if (btnText) btnText.textContent = 'Sign In as Super Administrator';
+  }
 }
 
 function fillSelectedDemoCredentials() {
@@ -2005,9 +2118,14 @@ async function handleLoginSubmit(e) {
   if (e && e.preventDefault) e.preventDefault();
   const userInput = (document.getElementById('login-username')?.value || '').trim();
   const pwdInput = (document.getElementById('login-password')?.value || '').trim();
+  const defaultBtnLabel = selectedLoginRole === 'lead' ? 'Sign In as Team Lead' : 'Sign In as Super Administrator';
 
   if (!userInput || !pwdInput) {
-    showLoginError('Please enter Super Administrator username/email and password.');
+    showLoginError(
+      selectedLoginRole === 'lead'
+        ? 'Please enter your Team Lead Roll Number and Password.'
+        : 'Please enter Super Administrator username/email and password.'
+    );
     return;
   }
 
@@ -2026,20 +2144,16 @@ async function handleLoginSubmit(e) {
     cleanUser === 'priyanka.p@cse.nnrg.edu.in'
   );
 
-  // Strictly block anyone who is not the Super Administrator
-  if (!isSuperAdminCandidate) {
-    showLoginError('Access Denied: Portal login is strictly restricted to Super Administrator Mrs. Priyanka Pandarinath (priyanka.p@cse.nnrg.edu.in).');
-    return;
-  }
-
   // 1. Direct SuperAdmin Verification (fast path)
-  const validPasswords = [adminUser.password, 'Murali@1990', 'admin123'].filter(Boolean);
-  if (validPasswords.includes(pwdInput)) {
-    performLogin(adminUser);
-    return;
+  if (isSuperAdminCandidate) {
+    const validPasswords = [adminUser.password, 'Murali@1990', 'admin123'].filter(Boolean);
+    if (validPasswords.includes(pwdInput)) {
+      performLogin(adminUser);
+      return;
+    }
   }
 
-  // 2. Query Server for Authenticated Super Admin Credentials
+  // 2. Query Server for Super Admin OR Major Project Team Lead Credentials
   const spinner = document.getElementById('login-spinner');
   const btnText = document.getElementById('login-btn-text');
   const btn = document.getElementById('login-submit-btn');
@@ -2057,25 +2171,44 @@ async function handleLoginSubmit(e) {
         headers: { 'Content-Type': 'application/json' },
         body: payload
       });
-      result = { status: res.status, ...data };
+      if (data && typeof data === 'object') {
+        result = { status: res.status, ...data };
+      }
     } catch (e1) {}
 
     if (result && result.success && result.user) {
-      performLogin(adminUser);
+      const loggedUser = result.user.role === 'lead' ? result.user : adminUser;
+      performLogin(loggedUser);
       return;
     } else if (result && result.error) {
       showLoginError(result.error);
       return;
     }
+
+    // Fallback when running offline or statically without Express backend
+    if (!isSuperAdminCandidate && typeof window !== 'undefined' && typeof window.authenticateMajorLead === 'function') {
+      const localLead = window.authenticateMajorLead(userInput, pwdInput);
+      if (localLead && localLead.status === 'authenticated' && localLead.user) {
+        performLogin(localLead.user);
+        return;
+      } else if (localLead && localLead.error) {
+        showLoginError(localLead.error);
+        return;
+      }
+    }
   } catch (serverErr) {
     console.warn('Backend login check failed:', serverErr);
   } finally {
     if (spinner) spinner.style.display = 'none';
-    if (btnText) btnText.textContent = 'Sign In as Super Administrator';
+    if (btnText) btnText.textContent = defaultBtnLabel;
     if (btn) btn.disabled = false;
   }
 
-  showLoginError('Incorrect password entered. Click "Forgot Password?" below to reset it via your registered email.');
+  showLoginError(
+    isSuperAdminCandidate
+      ? 'Incorrect password entered. Click "Forgot Password?" below to reset it via your registered email.'
+      : 'Access Denied: Sign-in is reserved for the Super Administrator and Major Project Batch Team Leads (Batches 1–44).'
+  );
 }
 
 function quickLoginAs(role) {
@@ -2095,12 +2228,12 @@ function performLogin(user) {
 
   setTimeout(() => {
     if (spinner) spinner.style.display = 'none';
-    if (btnText) btnText.textContent = 'Sign In to Filing Vault';
+    if (btnText) btnText.textContent = selectedLoginRole === 'lead' ? 'Sign In as Team Lead' : 'Sign In as Super Administrator';
     if (btn) btn.disabled = false;
 
     currentUser = user;
     state.currentRole = user.role;
-    const initialTab = user.defaultTab || (user.role === 'admin' ? 'dashboard' : (user.allowedTabs && user.allowedTabs[0]) || 'mini-portal');
+    const initialTab = user.defaultTab || (user.role === 'admin' ? 'dashboard' : (user.role === 'lead' ? 'major-portal' : ((user.allowedTabs && user.allowedTabs[0]) || 'mini-portal')));
     state.activeTab = initialTab;
 
     // Check remember me option
@@ -2130,21 +2263,33 @@ function performLogin(user) {
       updateFormsHubCounters();
       renderFormsHub();
       startAdminPolling();
+    } else if (user.role === 'lead') {
+      renderVault();
+      if (typeof syncDataInBackground === 'function') syncDataInBackground();
     }
     updateStorageUI();
     switchTab(initialTab);
+    if (user.role === 'lead') lockMajorBatchForLead();
 
     showLiveToast('Welcome Back', `Logged in as ${user.name} (${user.badgeText})`, '🔐');
   }, 350);
 }
 
 function logoutUser() {
+  const wasLead = isTeamLeadUser();
   try {
     localStorage.removeItem('vault_auth_user');
   } catch (e) {}
 
   closeProfileDropdown();
   closeSwitchAccountModal();
+
+  if (wasLead) {
+    currentUser = null;
+    state.currentRole = 'guest';
+    openAdminLoginScreen('lead');
+    return;
+  }
 
   // Return directly to feedback portal in student submitter mode — never block behind login
   enterAsStudentSubmitter('feedback-portal');
@@ -2556,8 +2701,8 @@ function toggleRole() {
   switchUserAccount(nextRole);
 }
 
-// Open Administrator Login Screen
-function openAdminLoginScreen() {
+// Open Administrator / Team Lead Login Screen
+function openAdminLoginScreen(role) {
   if (state.isStandalone) {
     return; // Never show login screen in standalone form mode!
   }
@@ -2573,6 +2718,11 @@ function openAdminLoginScreen() {
   if (appContainer) {
     appContainer.style.display = 'none';
   }
+  const pwdInput = document.getElementById('login-password');
+  if (pwdInput) pwdInput.value = '';
+  const userInput = document.getElementById('login-username');
+  if (userInput && role === 'lead') userInput.value = '';
+  selectLoginRole(role || selectedLoginRole || 'admin');
   fillAdminCredentials();
 }
 
@@ -2825,7 +2975,7 @@ function initApp() {
   }
 
   // =========================================================================
-  // CASE B: ADMINISTRATOR ENTRY (Root URL /)
+  // CASE B: ADMINISTRATOR OR TEAM LEAD ENTRY (Root URL /)
   // =========================================================================
   if (storedUser && storedUser.role === 'admin') {
     // Admin is already signed in: display admin dashboard and vault
@@ -2853,8 +3003,30 @@ function initApp() {
     initializeFormDefaults();
     switchTab('dashboard');
     syncDataInBackground();
+  } else if (storedUser && storedUser.role === 'lead') {
+    // Verified Major Project Team Lead is signed in
+    document.body.classList.remove('standalone-form-mode');
+    currentUser = storedUser;
+    state.currentRole = 'lead';
+    state.activeTab = 'major-portal';
+
+    if (loginView) {
+      loginView.classList.add('hidden');
+      loginView.style.display = 'none';
+    }
+    if (appContainer) {
+      appContainer.style.display = 'flex';
+    }
+
+    renderVault();
+    updateRoleView();
+    updateStorageUI();
+    initializeFormDefaults();
+    switchTab('major-portal');
+    lockMajorBatchForLead();
+    syncDataInBackground();
   } else {
-    // Admin is NOT signed in: Show the Login Screen EXCLUSIVELY to Mrs. Priyanka Pandarinath!
+    // No signed-in session: Show Login Screen for SuperAdmin or Major Project Team Lead
     document.body.classList.remove('standalone-form-mode');
     currentUser = null;
     state.currentRole = 'guest';
@@ -2866,6 +3038,7 @@ function initApp() {
     if (appContainer) {
       appContainer.style.display = 'none';
     }
+    selectLoginRole(selectedLoginRole || 'admin');
     fillAdminCredentials();
   }
 
@@ -2875,11 +3048,14 @@ function initApp() {
     renderVault();
     updateFormsHubCounters();
     renderFormsHub();
+  } else if (currentUser && currentUser.role === 'lead') {
+    renderVault();
   }
   updateRoleView();
   updateStorageUI();
   initializeFormDefaults();
   switchTab(state.activeTab);
+  if (isTeamLeadUser()) lockMajorBatchForLead();
 
   // 5. Auto-download PDF or view filing if requested in URL query (e.g. clicked in Excel spreadsheet)
   const targetPdf = urlParams.get('download_pdf') || urlParams.get('view_pdf');
@@ -3754,8 +3930,16 @@ function switchTab(tabId) {
     }
   }
 
-  // Security & Role Guard: Only Administrator has access to Dashboard, Vault, and Forms Hub
-  if (tabId === 'dashboard' || tabId === 'vault' || tabId === 'forms-hub') {
+  // Security & Role Guard: Team Leads are scoped strictly to Major Project & Vault; Admin-only tabs require Admin
+  if (isTeamLeadUser()) {
+    const leadAllowed = ['major-portal', 'vault', 'success'];
+    if (!leadAllowed.includes(tabId)) {
+      if (typeof showLiveToast === 'function') {
+        showLiveToast('Restricted Portal', `Batch ${currentUser.batchNumber} Team Lead accounts only access Major Project Filing & Batch Vault.`, '🔒');
+      }
+      tabId = 'major-portal';
+    }
+  } else if (tabId === 'dashboard' || tabId === 'vault' || tabId === 'forms-hub') {
     if (!currentUser || currentUser.role !== 'admin') {
       openAdminLoginScreen();
       return;
@@ -3928,6 +4112,16 @@ function updateRoleView() {
     if (bottomDashBtn) bottomDashBtn.style.display = 'flex';
     if (bottomVaultBtn) bottomVaultBtn.style.display = 'flex';
     if (bottomPrimaryBtn) bottomPrimaryBtn.style.display = 'none';
+  } else if (currentUser.role === 'lead') {
+    if (bottomDashBtn) bottomDashBtn.style.display = 'none';
+    if (bottomVaultBtn) bottomVaultBtn.style.display = 'flex';
+    if (bottomPrimaryBtn) {
+      bottomPrimaryBtn.style.display = 'flex';
+      bottomPrimaryBtn.setAttribute('data-tab', 'major-portal');
+      bottomPrimaryBtn.onclick = () => switchTab('major-portal');
+      const labelEl = document.getElementById('bottom-nav-primary-label');
+      if (labelEl) labelEl.textContent = 'Major Project';
+    }
   } else {
     if (bottomDashBtn) bottomDashBtn.style.display = 'none';
     if (bottomVaultBtn) bottomVaultBtn.style.display = 'none';
@@ -3943,10 +4137,37 @@ function updateRoleView() {
     }
   }
 
-  // Toggle Admin Sign In button in header
+  // Toggle Admin Sign In button in header (hidden for both Admin and signed-in Team Lead)
   const adminLoginBtn = document.getElementById('header-admin-login-btn');
   if (adminLoginBtn) {
-    adminLoginBtn.style.display = (currentUser && currentUser.role === 'admin') ? 'none' : 'inline-flex';
+    adminLoginBtn.style.display = (currentUser && (currentUser.role === 'admin' || currentUser.role === 'lead')) ? 'none' : 'inline-flex';
+  }
+
+  // Hide Admin-only profile & SMTP settings menu items for non-admin users
+  const editProfileBtn = document.getElementById('dropdown-edit-profile-btn');
+  const editProfileDiv = document.getElementById('dropdown-edit-profile-divider');
+  const emailSettingsBtn = document.getElementById('dropdown-email-settings-btn');
+  const isAdm = currentUser && currentUser.role === 'admin';
+  if (editProfileBtn) editProfileBtn.style.display = isAdm ? 'flex' : 'none';
+  if (editProfileDiv) editProfileDiv.style.display = isAdm ? 'block' : 'none';
+  if (emailSettingsBtn) emailSettingsBtn.style.display = isAdm ? 'flex' : 'none';
+
+  // Hide empty sidebar group headings & Admin badge when signed in as Team Lead
+  document.querySelectorAll('.sidebar .nav-group .nav-label').forEach(lbl => {
+    let next = lbl.nextElementSibling;
+    let hasVisibleItem = false;
+    while (next && !next.classList.contains('nav-label')) {
+      if (next.classList.contains('nav-item') && next.style.display !== 'none') {
+        hasVisibleItem = true;
+        break;
+      }
+      next = next.nextElementSibling;
+    }
+    lbl.style.display = hasVisibleItem ? '' : 'none';
+  });
+  const vaultNavBadge = document.querySelector('.sidebar .nav-item[data-tab="vault"] .nav-admin-badge');
+  if (vaultNavBadge) {
+    vaultNavBadge.textContent = isTeamLeadUser() ? `Batch ${currentUser.batchNumber}` : 'Admin';
   }
 
   // Session card actions in sidebar
@@ -3961,6 +4182,13 @@ function updateRoleView() {
         <button type="button" class="session-action-btn session-logout-btn" onclick="logoutUser()" title="Sign Out of Session">
           <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign Out</span>
+        </button>
+      `;
+    } else if (currentUser.role === 'lead') {
+      sessionActionsEl.innerHTML = `
+        <button type="button" class="session-action-btn session-logout-btn" style="width: 100%; justify-content: center;" onclick="logoutUser()" title="Sign Out of Team Lead Session">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sign Out (Batch ${currentUser.batchNumber})</span>
         </button>
       `;
     } else {
@@ -3980,6 +4208,12 @@ function updateRoleView() {
       dropLogoutBtn.innerHTML = `
         <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         <span>Sign Out as Administrator</span>
+      `;
+      dropLogoutBtn.onclick = logoutUser;
+    } else if (currentUser.role === 'lead') {
+      dropLogoutBtn.innerHTML = `
+        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Sign Out (Batch ${currentUser.batchNumber} Lead)</span>
       `;
       dropLogoutBtn.onclick = logoutUser;
     } else {
@@ -4741,12 +4975,15 @@ function buildVaultRow(item) {
     </button>
   `;
 
-  const isAuthority = (currentUser && (currentUser.role === 'admin' || currentUser.role === 'coordinator')) || 
+  const isLeadView = isTeamLeadUser() || state.currentRole === 'lead';
+  const isAuthority = !isLeadView && (
+                      (currentUser && (currentUser.role === 'admin' || currentUser.role === 'coordinator')) || 
                       state.currentRole === 'admin' || 
                       state.currentRole === 'coordinator' ||
-                      !state.isStandalone;
+                      !state.isStandalone
+  );
 
-  if (isItemDeleted) {
+  if (isItemDeleted && !isLeadView) {
     actionButtons += `
       <button class="icon-btn restore-action" onclick="restoreFiling('${item.id}')" title="Restore Record (Un-delete)" style="color: #34d399;">
         <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
@@ -4781,7 +5018,7 @@ function buildVaultRow(item) {
         <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
       </button>
     `;
-  } else {
+  } else if (!isLeadView) {
     if (item.status === 'pending' || item.status === 'rejected') {
       actionButtons += `
         <button class="icon-btn" onclick="deleteFiling('${item.id}')" title="Delete Draft (Soft Delete: isDeleted)" style="color: var(--color-rejected);">
@@ -4855,20 +5092,36 @@ function renderVault() {
     state.filings = JSON.parse(JSON.stringify(INITIAL_FILINGS));
   }
 
+  const isLeadScope = isTeamLeadUser();
+  const storageBarActions = document.querySelector('#vault-section .storage-action-buttons');
+  const catStripEl = document.getElementById('vault-category-strip');
+  const catDropdownEl = document.getElementById('vault-cat-dropdown');
+  const deletedStatusOpt = document.querySelector('#filter-status option[value="deleted"]');
+  if (storageBarActions) storageBarActions.style.display = isLeadScope ? 'none' : 'flex';
+  if (catStripEl) catStripEl.style.display = isLeadScope ? 'none' : '';
+  if (catDropdownEl) catDropdownEl.style.display = isLeadScope ? 'none' : '';
+  if (deletedStatusOpt) deletedStatusOpt.disabled = isLeadScope;
+
   // Update dynamic counts in category dropdown options, custom dropdowns & category strip
   try {
     updateVaultCategoryOptionCounts();
   } catch (e) {}
 
-  const activeFilingsList = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
+  const scopedSourceFilings = isLeadScope
+    ? (state.filings || []).filter(f => isFilingOwnedByLead(f))
+    : (state.filings || []);
+  const effectiveCategoryFilter = isLeadScope ? 'major' : categoryFilter;
+  const effectiveStatusFilter = (isLeadScope && statusFilter === 'deleted') ? 'all' : statusFilter;
+
+  const activeFilingsList = scopedSourceFilings.filter(f => !f.isDeleted && !f.isdelete);
   const activeTotal = activeFilingsList.length;
 
   try {
-    renderVaultCategoryStrip(activeFilingsList, categoryFilter);
-    syncVaultCustomDropdowns(state.filings || [], activeFilingsList, categoryFilter, statusFilter);
+    renderVaultCategoryStrip(activeFilingsList, effectiveCategoryFilter);
+    syncVaultCustomDropdowns(scopedSourceFilings, activeFilingsList, effectiveCategoryFilter, effectiveStatusFilter);
   } catch (e) {}
 
-  const filtered = state.filings.filter(item => {
+  const filtered = scopedSourceFilings.filter(item => {
     if (!item) return false;
     const title = (item.title || '').toLowerCase();
     const studentName = (item.studentName || '').toLowerCase();
@@ -4890,20 +5143,20 @@ function renderVault() {
                           id.includes(searchQuery);
     
     const isItemDeleted = Boolean(item.isDeleted || item.isdelete);
-    if (statusFilter === 'deleted') {
+    if (effectiveStatusFilter === 'deleted') {
       if (!isItemDeleted) return false;
     } else {
       if (isItemDeleted) return false;
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (effectiveStatusFilter !== 'all' && item.status !== effectiveStatusFilter) return false;
     }
 
-    const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
+    const matchesCategory = effectiveCategoryFilter === 'all' || item.category === effectiveCategoryFilter;
 
     return matchesSearch && matchesCategory;
   });
 
   // Update live record counter badge & clear button in vault header
-  const isFiltered = Boolean(searchQuery || categoryFilter !== 'all' || statusFilter !== 'all');
+  const isFiltered = Boolean(searchQuery || (!isLeadScope && effectiveCategoryFilter !== 'all') || effectiveStatusFilter !== 'all');
   const clearBtn = document.getElementById('vault-clear-btn');
   if (clearBtn) {
     clearBtn.style.display = isFiltered ? 'inline-flex' : 'none';
@@ -4911,25 +5164,25 @@ function renderVault() {
 
   const headerDeleteBtn = document.getElementById('vault-category-delete-btn');
   if (headerDeleteBtn) {
-    if (categoryFilter !== 'all') {
-      const catMeta = VAULT_CATEGORY_META[categoryFilter] || { label: categoryFilter.toUpperCase(), icon: '📄' };
-      if (statusFilter === 'deleted') {
-        const deletedInCat = (state.filings || []).filter(f => f && f.category === categoryFilter && (f.isDeleted || f.isdelete)).length;
+    if (!isLeadScope && effectiveCategoryFilter !== 'all') {
+      const catMeta = VAULT_CATEGORY_META[effectiveCategoryFilter] || { label: effectiveCategoryFilter.toUpperCase(), icon: '📄' };
+      if (effectiveStatusFilter === 'deleted') {
+        const deletedInCat = (state.filings || []).filter(f => f && f.category === effectiveCategoryFilter && (f.isDeleted || f.isdelete)).length;
         if (deletedInCat > 0) {
           headerDeleteBtn.style.display = 'inline-flex';
           headerDeleteBtn.className = 'btn btn-sm vault-header-restore-btn';
-          headerDeleteBtn.onclick = () => restoreCategoryFilings(categoryFilter);
+          headerDeleteBtn.onclick = () => restoreCategoryFilings(effectiveCategoryFilter);
           headerDeleteBtn.innerHTML = `<span>♻️ Restore All (${deletedInCat})</span>`;
           headerDeleteBtn.title = `Restore all deleted records for ${catMeta.label}`;
         } else {
           headerDeleteBtn.style.display = 'none';
         }
       } else {
-        const activeInCat = activeFilingsList.filter(f => f.category === categoryFilter).length;
+        const activeInCat = activeFilingsList.filter(f => f.category === effectiveCategoryFilter).length;
         if (activeInCat > 0) {
           headerDeleteBtn.style.display = 'inline-flex';
           headerDeleteBtn.className = 'btn btn-sm vault-header-delete-btn';
-          headerDeleteBtn.onclick = () => deleteCategoryFilings(categoryFilter);
+          headerDeleteBtn.onclick = () => deleteCategoryFilings(effectiveCategoryFilter);
           headerDeleteBtn.innerHTML = `<span>🗑️ Delete All ${escapeHtml(catMeta.label)} (${activeInCat})</span>`;
           headerDeleteBtn.title = `Delete all ${activeInCat} filled records for ${catMeta.label}`;
         } else {
@@ -4960,17 +5213,24 @@ function renderVault() {
   }
 
   if (filtered.length === 0) {
-    const activeCatMeta = categoryFilter !== 'all' ? VAULT_CATEGORY_META[categoryFilter] : null;
-    const portalTabId = categoryFilter !== 'all' ? `${categoryFilter}-portal` : '';
+    const activeCatMeta = effectiveCategoryFilter !== 'all' ? VAULT_CATEGORY_META[effectiveCategoryFilter] : null;
+    const portalTabId = effectiveCategoryFilter !== 'all' ? `${effectiveCategoryFilter}-portal` : '';
     tbody.innerHTML = `
       <tr>
         <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
           <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">
-            ${activeCatMeta ? `No submissions yet in ${escapeHtml(activeCatMeta.label)}.` : 'No matching filed records found.'}
+            ${isLeadScope
+              ? `No Major Project submissions found for Batch ${currentUser.batchNumber} yet.`
+              : (activeCatMeta ? `No submissions yet in ${escapeHtml(activeCatMeta.label)}.` : 'No matching filed records found.')}
           </div>
-          ${isFiltered ? `
+          ${isLeadScope ? `
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">Only Major Project records submitted by Batch ${currentUser.batchNumber} (${escapeHtml(currentUser.name)}) appear here.</div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('major-portal')">
+              <span>🎓 Submit Major Project Filing</span>
+            </button>
+          ` : (isFiltered ? `
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
-              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', activeCatMeta ? `Category: ${escapeHtml(activeCatMeta.label)}` : '', statusFilter !== 'all' ? `Status: ${escapeHtml(statusFilter)}` : ''].filter(Boolean).join(' • ')}
+              Active filters: ${[searchQuery ? `Search "${escapeHtml(searchQuery)}"` : '', activeCatMeta ? `Category: ${escapeHtml(activeCatMeta.label)}` : '', effectiveStatusFilter !== 'all' ? `Status: ${escapeHtml(effectiveStatusFilter)}` : ''].filter(Boolean).join(' • ')}
             </div>
             <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
               ${activeCatMeta ? `
@@ -4987,7 +5247,7 @@ function renderVault() {
             <button type="button" class="btn btn-secondary btn-sm" onclick="resetToSampleData()" style="margin: 0 auto; display: inline-flex;">
               <span>🔄 Restore Sample Filings</span>
             </button>
-          `}
+          `)}
         </td>
       </tr>
     `;
@@ -5035,23 +5295,27 @@ function renderVault() {
             ${statusParts.length > 0 ? `<span class="vault-group-status-meta">${escapeHtml(statusParts.join(' • '))}</span>` : ''}
           </button>
           <div class="vault-group-actions">
-            ${categoryFilter === 'all' ? `
-              <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('${escapeHtml(catKey)}')">
-                <span>Filter Only</span>
-              </button>
+            ${isLeadScope ? `
+              <span class="vault-group-lead-pill">🔒 Batch ${currentUser.batchNumber} Read-Only</span>
             ` : `
-              <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('all')">
-                <span>← All Categories</span>
-              </button>
-            `}
-            ${statusFilter === 'deleted' ? `
-              <button type="button" class="vault-group-restore-btn" onclick="restoreCategoryFilings('${escapeHtml(catKey)}')" title="Restore all ${groupItems.length} deleted ${escapeHtml(meta.label)} records">
-                <span>♻️ Restore All (${groupItems.length})</span>
-              </button>
-            ` : `
-              <button type="button" class="vault-group-delete-btn" onclick="deleteCategoryFilings('${escapeHtml(catKey)}')" title="Delete all filled ${escapeHtml(meta.label)} data">
-                <span>🗑️ Delete All (${groupItems.length})</span>
-              </button>
+              ${categoryFilter === 'all' ? `
+                <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('${escapeHtml(catKey)}')">
+                  <span>Filter Only</span>
+                </button>
+              ` : `
+                <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('all')">
+                  <span>← All Categories</span>
+                </button>
+              `}
+              ${statusFilter === 'deleted' ? `
+                <button type="button" class="vault-group-restore-btn" onclick="restoreCategoryFilings('${escapeHtml(catKey)}')" title="Restore all ${groupItems.length} deleted ${escapeHtml(meta.label)} records">
+                  <span>♻️ Restore All (${groupItems.length})</span>
+                </button>
+              ` : `
+                <button type="button" class="vault-group-delete-btn" onclick="deleteCategoryFilings('${escapeHtml(catKey)}')" title="Delete all filled ${escapeHtml(meta.label)} data">
+                  <span>🗑️ Delete All (${groupItems.length})</span>
+                </button>
+              `}
             `}
           </div>
         </div>
@@ -5252,6 +5516,10 @@ function closeDetailModal() {
 
 function openApprovalFromDetail(isApprove) {
   if (!activeModalItem) return;
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Team Leads cannot approve or reject filings.', '🔒');
+    return;
+  }
   const id = activeModalItem.id;
   closeDetailModal();
   openApprovalModal(id, isApprove);
@@ -5274,6 +5542,10 @@ let isApprovingAction = true;
 function openApprovalModal(id, isApprove) {
   activeModalItem = state.filings.find(f => f.id === id);
   if (!activeModalItem) return;
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Team Leads cannot approve or reject filings.', '🔒');
+    return;
+  }
 
   isApprovingAction = isApprove;
   
@@ -5308,6 +5580,10 @@ function openReviewModal(id, isApprove = true) {
 
 async function submitReview() {
   if (!activeModalItem) return;
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Team Leads cannot approve or reject filings.', '🔒');
+    return;
+  }
 
   const notes = document.getElementById('review-notes').value.trim() || (isApprovingAction ? 'Approved.' : 'Needs Improvement.');
   const newStatus = isApprovingAction ? 'approved' : 'rejected';
@@ -5350,6 +5626,10 @@ async function submitReview() {
 }
 
 async function deleteFiling(id) {
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Team Leads have read-only Vault access.', '🔒');
+    return;
+  }
   if (!confirm(`Are you sure you want to delete filing ${id}? The record will be preserved in database with isDeleted: true (soft delete only).`)) return;
 
   const target = state.filings.find(f => f.id === id);
@@ -5406,6 +5686,10 @@ async function restoreFiling(id) {
 }
 
 async function deleteCategoryFilings(catKey) {
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Only the Super Administrator can bulk-delete form records.', '🔒');
+    return;
+  }
   const cleanCat = String(catKey || '').trim().toLowerCase();
   if (!cleanCat) return;
 
@@ -6133,53 +6417,9 @@ function syncStageBatchInputs(domainVal, titleVal) {
 // ==============================================================================
 // MAJOR PROJECT BATCHES / TEAMS DIRECTORY (IV YEAR • II SEM • SECTION A)
 // ==============================================================================
-const MAJOR_PROJECT_BATCHES = [
-  { batch: 1, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', title: 'Studymate AI', guide: 'Mrs.V.INDRANI', lead: { id: '237Z1A6729', name: 'CHETLA AKSHITHA' }, members: [{ id: '237Z1A6759', name: 'KOLIPAKA RADHIKA' }, { id: '237Z1A6757', name: 'KANUGANTI RUSHIKESH' }] },
-  { batch: 2, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ROBOTICS,AI', title: 'Adhikari agentic AI', guide: 'P.SRINIVAS', lead: { id: '237Z1A6747', name: 'GUNDE THARUNI' }, members: [{ id: '237Z1A6746', name: 'GUNDAGANI HARIKA' }, { id: '237Z1A6733', name: 'DEVARSHETTI SAIVINITH' }] },
-  { batch: 3, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', title: 'Studymate AI', guide: 'Mrs.K.NANDHINI', lead: { id: '237Z1A6719', name: 'BODE MYTHRI' }, members: [{ id: '237Z1A6723', name: 'BUTTI VIKRANTH' }, { id: '237Z1A6736', name: 'ENGILI SAI TEJA' }] },
-  { batch: 4, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', title: 'Career AI', guide: 'Mrs.B.LAKSHMI', lead: { id: '237Z1A6701', name: 'ABHISHEK KUMAR' }, members: [{ id: '237Z1A6712', name: 'ARUKALI ASHOK KUMAR' }, { id: '237Z1A6756', name: 'KANKARAIAH' }] },
-  { batch: 5, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ANDROID', title: 'Paper Trial Academy', guide: 'Mrs.B.RAJANI', lead: { id: '237Z1A6758', name: 'KALVALA PREETHI REDDY' }, members: [{ id: '237Z1A6706', name: 'ANKUSH' }, { id: '237Z1A6748', name: 'GURRAM SIDDHARTHA' }] },
-  { batch: 6, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ML', title: 'Student Knowledge Evolution for future academic performances prediction', guide: 'Mrs.P.PRIYANKA', lead: { id: '237Z1A6743', name: 'GOURINENI ANUSHA' }, members: [{ id: '237Z1A6739', name: 'GANDHAMOJU VIKAS CHARY' }, { id: '237Z1A6710', name: 'ARE HARSHITH' }] },
-  { batch: 7, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', title: 'Studymate AI', guide: 'Mr.N.VINAY SAGAR', lead: { id: '237Z1A6744', name: 'GUDA ABHIJITH REDDY' }, members: [{ id: '237Z1A6731', name: 'DAGGULA SRIVASTHAV' }, { id: '237Z1A6724', name: 'C VIJAYENDRA' }] },
-  { batch: 8, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'GEN AI,DATA SCIENCE ANALYTICS', title: 'Urban flood and waterlogging risk prediction', guide: 'Mrs.G.SRI RAMYA', lead: { id: '237Z1A6765', name: 'LINGAMPELLY DHATHRIKA' }, members: [{ id: '237Z1A6702', name: 'ADAPA BHANU PAVITHRA' }, { id: '237Z1A6728', name: 'CHEPURI ABHIRAM' }] },
-  { batch: 9, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI,DL,OPEN CV', title: 'AI-Powered multi agents financial intelligences system', guide: 'Mrs.T.SPOORTHI REDDY', lead: { id: '237Z1A6717', name: 'BILLA SHASHANTH' }, members: [{ id: '237Z1A6768', name: 'MEDABOYINA SHIVA' }, { id: '237Z1A6703', name: 'ALETI SHIVA KUMAR' }] },
-  { batch: 10, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ML,CYBERSECURITY', title: 'Phishing website fectection error using ML', guide: 'Mr.MANOJ KUMAR', lead: { id: '237Z1A6751', name: 'JATOTH NAGESH' }, members: [{ id: '237Z1A6740', name: 'GARIMIDI PRATHAP' }, { id: '237Z1A6720', name: 'BOINI AKASH' }, { id: '237Z1A6707', name: 'ANNALDAS VIVEK' }] },
-  { batch: 11, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'DATA SCIENCE,AI', title: 'Customer churn prediction system', guide: 'Mrs.M.POOJA', lead: { id: '237Z1A6730', name: 'CHINTAKINDI MOUNIKA' }, members: [{ id: '237Z1A6738', name: 'GAJULA PREETHI' }, { id: '237Z1A6705', name: 'AMARACHINTHA SANDHYA' }] },
-  { batch: 12, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'DATA SCIENCE', title: 'AI-power telugu voice based farm expense management system', guide: 'Mrs.N.NETRA', lead: { id: '237Z1A6752', name: 'JULURI SARWANI' }, members: [{ id: '237Z1A6753', name: 'JUTTU VARSHITA' }, { id: '237Z1A6762', name: 'KUKUTAPU SAI RAM' }] },
-  { batch: 13, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'SOFTWARE ENGINEERING & AI', title: 'Intelligent crash detection and reporting system', guide: 'Mrs.D.SRIVANI', lead: { id: '237Z1A6749', name: 'JAGARAPU HARIKA' }, members: [{ id: '237Z1A6761', name: 'KONTHAM DINESH' }, { id: '237Z1A6709', name: 'ARAGONDA KARTHIK' }] },
-  { batch: 14, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'ML,NEURAL NETWORKS', title: 'AI-based IOT devices real time anomalony detection', guide: 'Mrs.G.JYOTHI', lead: { id: '237Z1A6754', name: 'K PRIYANKA' }, members: [{ id: '237Z1A6732', name: 'DANAM HARI KEERTHANA' }, { id: '237Z1A6760', name: 'KOLUPULA DEEKSHITHA' }] },
-  { batch: 15, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'NLP,AGENTIC AI', title: 'AURA', guide: 'Mrs.P.PRIYANKA', lead: { id: '237Z1A6767', name: 'MARAM ROHITH REDDY' }, members: [{ id: '237Z1A6721', name: 'BOLISHETTI PAVAN' }, { id: '237Z1A6766', name: 'MADASU HITHAISHI VARDAN' }] },
-  { batch: 16, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'NEROSYNCE AI', title: '', guide: 'Mrs.S.SANDHYARANI', lead: { id: '237Z1A6763', name: 'LANGARI SATWIKA' }, members: [{ id: '237Z1A6745', name: 'GUNDA SOUMYA' }, { id: '237Z1A6704', name: 'ALLI SANJAY VARDHAN REDDY' }] },
-  { batch: 17, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'NLP & DL', title: 'Real time public safely event detection', guide: 'Ms.N.SUJANA', lead: { id: '237Z1A6713', name: 'AVULA PRANATHI' }, members: [{ id: '237Z1A6727', name: 'CHAPPALA RAJESH' }, { id: '237Z1A6716', name: 'BEGARI POOJITHA' }] },
-  { batch: 18, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI & ML', title: 'AI accident detection', guide: 'Mr.R.LAVANYA', lead: { id: '237Z1A6722', name: 'BOMMAGOUNI ANSHU' }, members: [{ id: '237Z1A6737', name: 'ETIKALA AKASH' }, { id: '237Z1A6764', name: 'LINGALA SAHITHI' }] },
-  { batch: 19, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI', title: 'IT incident severity prediction system', guide: 'Mrs.G.SRIRAMYA', lead: { id: '237Z1A6734', name: 'DIVYA DASARI' }, members: [{ id: '237Z1A6725', name: 'CHAGANTI MANEESH' }, { id: '237Z1A6726', name: 'CHALLA ANVESH' }] },
-  { batch: 20, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'FULL STACK WEB DEVELOPMENT', title: 'Smart food donation platform', guide: 'Mrs.B.RAJANI', lead: { id: '237Z1A6769', name: 'MIRIYANAM KRUTHIKA' }, members: [{ id: '237Z1A6718', name: 'BISSA GOPI' }, { id: '237Z1A6735', name: 'EDARA PRATHEEK' }] },
-  { batch: 21, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI&ML', title: 'AI perms and condition analyzeer', guide: 'Mrs.D.ARUNDATHI', lead: { id: '237Z1A6741', name: 'GARREPALLY LAXMI PRASANNA' }, members: [{ id: '237Z1A6742', name: 'GOURAVELLY MAHITHA' }, { id: '237Z1A6715', name: 'BANDELA BHARGAVI' }] },
-  { batch: 22, year: 'Year IV yr', semester: 'Sem II', section: 'Section A', domain: 'AI&ML', title: 'Personal AI', guide: 'Mr.N.VINAY SAGAR', lead: { id: '237Z1A6750', name: 'JAKKULA NAVEENKUMAR' }, members: [{ id: '237Z1A6708', name: 'APPIDI ASHOK REDDY' }, { id: '237Z1A6714', name: 'BALIVADA SAI KIRAN' }] },
-  // IV Year • II Sem • Section B (Batches 23 to 44)
-  { batch: 23, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Data Science & Gen AI', title: 'Data science and gen AI powered', guide: 'Mr.R.LAVANYA', lead: { id: '237Z1A67C1', name: 'VUDUTHALA VYSHNAVI GOUD' }, members: [{ id: '237Z1A67A5', name: 'SHANIGARAM VEENA' }, { id: '237Z1A67B7', name: 'VELPULA SHIVA KRISHNA' }] },
-  { batch: 24, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Full Stack Web Development', title: 'Full stack web development report', guide: 'P.SRINIVAS', lead: { id: '237Z1A67A8', name: 'SURVI PRANAVI' }, members: [{ id: '237Z1A67C0', name: 'VONTELA ARCHANA' }, { id: '247Z5A6704', name: 'KOTHAPETA DINAKAR' }] },
-  { batch: 25, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'IIoT & Cyber Physical Systems', title: 'Industrial Internet of things (IIOT) & Cyber physical', guide: 'Mrs.V.INDRANI', lead: { id: '237Z1A6783', name: 'PASUPUNURU JEEVAN' }, members: [{ id: '237Z1A6775', name: 'MUCHHAPOTHULA HEMANTH' }, { id: '237Z1A6778', name: 'NARAPAKA SAI' }] },
-  { batch: 26, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'AI & Web Development', title: 'Ai and web development ai powered smart', guide: 'Mrs.B.LAKSHMI', lead: { id: '237Z1A6794', name: 'RAMADUGU SRIHITHA' }, members: [{ id: '237Z1A67C9', name: 'KARNATI THANVIK KUMAR' }, { id: '237Z1A6792', name: 'RAAVI VANI SRI DEVI' }] },
-  { batch: 27, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Enterprise Systems', title: 'Titan os enterprise supply chain operating system', guide: 'Mrs.N.NETRA', lead: { id: '247Z5A6710', name: 'SHIVA PATEL' }, members: [{ id: '247Z5A6711', name: 'UMMEDA PHANEENDRA' }, { id: '247Z5A6707', name: 'RACHAMALLA SATHWIK' }] },
-  { batch: 28, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Gen AI & Web Development', title: 'Gen ai and web development', guide: 'Mrs.G.SRI RAMYA', lead: { id: '237Z1A67C2', name: 'VUJJINI RAMYA' }, members: [{ id: '237Z1A6791', name: 'R NEHARIKA REDDY' }, { id: '237Z1A67C4', name: 'YALABAKA HARSHA VARDHAN' }] },
-  { batch: 29, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Software Engineering', title: 'software engineering development opsflow', guide: 'Mrs.M.POOJA', lead: { id: '237Z1A6788', name: 'PINGALA SRI VARSHINI' }, members: [{ id: '237Z1A6785', name: 'PEDIREDLA AKHUL SRI SAI NA' }, { id: '237Z1A67C8', name: 'BELLALA ESHWA PRASAD' }] },
-  { batch: 30, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Web Development Full Stack', title: 'web development full stack shramsetu', guide: 'Mrs.P.PRIYANKA', lead: { id: '237Z1A6773', name: 'MOLUGU MANIROOP' }, members: [{ id: '237Z1A6770', name: 'MOGILLA VAMSHI' }, { id: '247Z5A6706', name: 'PARVATHAGIRI SRISHANTH' }] },
-  { batch: 31, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Data Analytics', title: 'data analytics supplychain logistics intelligence', guide: 'Mr.MANOJ KUMAR', lead: { id: '237Z1A6771', name: 'MOHAMMAD AZHAR' }, members: [{ id: '237Z1A6776', name: 'NAGAM ABHINAV' }, { id: '237Z1A6782', name: 'PARRE SUMANTH' }] },
-  { batch: 32, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'ML & Web Development (RAG)', title: 'ML, web development RAG', guide: 'Mrs.K.NANDHINI', lead: { id: '237Z1A67B6', name: 'VEERAMALLU KARTHIKEYA' }, members: [{ id: '247Z5A6703', name: 'GOROJU SAI NITHIN' }, { id: '237Z1A6798', name: 'SAI SATVIK MANDALAPU' }] },
-  { batch: 33, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'AI & Predictive Analysis', title: 'AI and pridictive analysis ai health risk prediction', guide: 'Mrs.T.SPOORTHI REDDY', lead: { id: '237Z1A6790', name: 'PUTTA MEENA MYTHILI' }, members: [{ id: '237Z1A6786', name: 'PENCHIKALA MANUSREE' }, { id: '237Z1A67A4', name: 'SHAIK RESHMA' }] },
-  { batch: 34, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'AI & Analytics', title: 'AI powered college placement analytics platform', guide: 'Mrs.V.INDRANI', lead: { id: '237Z1A67B9', name: 'VENNU VARUN' }, members: [{ id: '237Z1A67B5', name: 'URUMADLA RESHMITHA' }, { id: '237Z1A67B0', name: 'TANNEERU JATHIN' }] },
-  { batch: 35, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Web Development & ML', title: 'Web development ML, integrated ai', guide: 'Ms.N.SUJANA', lead: { id: '237Z1A67A3', name: 'SHAIK FAZIL' }, members: [{ id: '247Z5A6701', name: 'ALGOI SAI SANGAMESHWAR' }, { id: '237Z1A6779', name: 'NIMMALA SRIKAR REDDY' }, { id: '237Z1A67A1', name: 'SARA BHANU PRASAD' }] },
-  { batch: 36, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Web Development & AI', title: 'Web development snapcrew ai enabled creator', guide: 'Mrs.G.JYOTHI', lead: { id: '237Z1A67B1', name: 'THADURI VINAY' }, members: [{ id: '237Z1A67B3', name: 'THATIKAYALA VENKATESH' }, { id: '237Z1A6780', name: 'NUKALA LAXMI NARSIMHA REDDY' }] },
-  { batch: 37, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Deep Learning', title: 'Federated explainable deeplearning for crop', guide: 'Mrs.B.RAJANI', lead: { id: '237Z1A67C5', name: 'YERABELLY SHAMITHA' }, members: [{ id: '237Z1A67A6', name: 'SINDHE ANJANI DIXITHA' }, { id: '237Z1A67C7', name: 'SEELAM HARSHITHA REDDY' }] },
-  { batch: 38, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Web Development', title: 'Web development bus management', guide: 'Mrs.T.SPOORTHI REDDY', lead: { id: '247Z5A6702', name: 'GANGADHARI HARSHITHA' }, members: [{ id: '247Z5A6705', name: 'PADEPU PAVANI' }, { id: '247Z5A6709', name: 'SEPURI RAHUL' }] },
-  { batch: 39, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Quantum Computing & Image Processing', title: 'Quantum bilinear interpolation for image upscaling', guide: 'Mrs.S.SANDHYARANI', lead: { id: '237Z1A6796', name: 'REPALLE SAI AMAN' }, members: [{ id: '237Z1A67C3', name: 'VULUPALA AJAYKUMAR REDDY' }, { id: '237Z1A6795', name: 'RATHOD KARTHIK' }] },
-  { batch: 40, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Smart Systems / AI', title: 'A Smart government notification', guide: 'Mr.N.VINAY SAGAR', lead: { id: '237Z1A67C6', name: 'YERRAJANNA ACHUTH' }, members: [{ id: '237Z1A67A7', name: 'SINGIREDDY ARAVIND' }, { id: '237Z1A67A2', name: 'SHAIK ABDHUL SAMEER' }, { id: '237Z1A67B8', name: 'VEMULA LOUKITH' }] },
-  { batch: 41, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'AI & Web Platform', title: 'Probleam bank Ai- an intelligence web platform', guide: 'Mrs.D.ARUNDATHI', lead: { id: '237Z1A6772', name: 'MOHAMMED SIRAJ' }, members: [{ id: '237Z1A6789', name: 'PULIGILLA VINAY' }, { id: '247Z5A6708', name: 'RAVULA MADHU' }] },
-  { batch: 42, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: '', title: '', guide: 'Mrs.D.SRIVANI', lead: { id: '237Z1A6799', name: 'SAMMETA SAHITI' }, members: [{ id: '237Z1A6781', name: 'ODETI MANASWI' }, { id: '237Z1A67A0', name: 'SANDIREDDY SATHWIK REDDY' }] },
-  { batch: 43, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Robotics & AI', title: 'Robotice and artificial intelligent', guide: 'P.SRINIVAS', lead: { id: '237Z1A6774', name: 'MUCCHU KAVITHA' }, members: [{ id: '237Z1A6777', name: 'NAINI SUSHMA' }, { id: '237Z1A6787', name: 'PENDYALA SINDHUJA' }] },
-  { batch: 44, year: 'Year IV yr', semester: 'Sem II', section: 'Section B', domain: 'Web Development & AI', title: 'web development smartclass AI', guide: 'Mr.MANOJ KUMAR', lead: { id: '237Z1A67B4', name: 'UDAYAGIRI BHANU ASHMITH' }, members: [{ id: '237Z1A67B2', name: 'THAKKURI SHIVA KUMAR' }, { id: '237Z1A6793', name: 'RAGANNAGARI DEEPIKA' }] }
-];
+const MAJOR_PROJECT_BATCHES = (typeof window !== 'undefined' && Array.isArray(window.MAJOR_PROJECT_BATCHES))
+  ? window.MAJOR_PROJECT_BATCHES
+  : [];
 
 function setRadioSelectionAndCard(name, value) {
   const inputs = document.querySelectorAll(`input[name="${name}"]`);
@@ -6326,6 +6566,7 @@ function resetMajorProjectFormState() {
   setRadioSelectionAndCard('major-year', 'Year IV yr');
   setRadioSelectionAndCard('major-sem', 'Sem II');
   handleMajorStageChange();
+  if (typeof lockMajorBatchForLead === 'function') lockMajorBatchForLead();
 }
 window.resetMajorProjectFormState = resetMajorProjectFormState;
 
@@ -6362,11 +6603,13 @@ function submitMajorProject(e) {
     return;
   }
 
-  // Resolve selected Batch (1-22) team roster
-  const batchNumber = (document.getElementById('major-batch-select')?.value || '').trim();
+  // Resolve selected Batch (1-44) team roster
+  const batchNumber = isTeamLeadUser()
+    ? String(currentUser.batchNumber)
+    : (document.getElementById('major-batch-select')?.value || '').trim();
   const batchEntry = MAJOR_PROJECT_BATCHES.find(b => b.batch === parseInt(batchNumber, 10)) || null;
   if (!batchEntry) {
-    showLiveToast('Batch Required', 'Please select your Batch / Team (1 to 22) before submitting.', '👥');
+    showLiveToast('Batch Required', 'Please select your Batch / Team (1 to 44) before submitting.', '👥');
     document.getElementById('major-batch-select')?.focus();
     return;
   }
@@ -8059,6 +8302,7 @@ function initializeFormDefaults() {
   try {
     populateDomainDropdowns('mini', true);
     initMajorBatchSelector();
+    lockMajorBatchForLead();
     handleMajorStageChange();
     populateFdpSpeakerDropdowns(true);
   } catch (e) {
@@ -8746,6 +8990,10 @@ function applyConfigToInputs(cfg) {
 // Send or resend an official submission receipt copy from detail modal
 async function sendFilingEmailCopyFromDetail() {
   if (!activeModalItem) return;
+  if (isTeamLeadUser()) {
+    showLiveToast('Restricted Action', 'Team Leads cannot approve or reject filings.', '🔒');
+    return;
+  }
   const currentEmail = activeModalItem.email || activeModalItem.studentEmail || activeModalItem.facultyEmail || '';
   const promptText = currentEmail
     ? `Dispatch official submission receipt for filing ${activeModalItem.id} to:`
