@@ -1734,6 +1734,92 @@ button, a, .btn, .icon-btn, .bottom-nav-item, .nav-item {
   color: #1d4ed8;
 }
 
+.vault-group-delete-btn,
+.vault-header-delete-btn,
+.share-delete-btn,
+.btn-form-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  white-space: nowrap;
+}
+
+.vault-group-delete-btn:hover:not(:disabled),
+.vault-header-delete-btn:hover:not(:disabled),
+.share-delete-btn:hover:not(:disabled),
+.btn-form-delete:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: #f87171;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-form-delete:disabled,
+.share-delete-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.vault-group-restore-btn,
+.vault-header-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  white-space: nowrap;
+}
+
+.vault-group-restore-btn:hover,
+.vault-header-restore-btn:hover {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: #34d399;
+  color: #ffffff;
+}
+
+[data-theme="light"] .vault-group-delete-btn,
+[data-theme="light"] .vault-header-delete-btn,
+[data-theme="light"] .share-delete-btn,
+[data-theme="light"] .btn-form-delete {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+[data-theme="light"] .vault-group-delete-btn:hover:not(:disabled),
+[data-theme="light"] .vault-header-delete-btn:hover:not(:disabled),
+[data-theme="light"] .share-delete-btn:hover:not(:disabled),
+[data-theme="light"] .btn-form-delete:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+[data-theme="light"] .vault-group-restore-btn,
+[data-theme="light"] .vault-header-restore-btn {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
 /* Vault (Filing Repository) */
 .vault-header {
   display: flex;

@@ -351,6 +351,126 @@ app.put(['/api/filings/:id', '/filings/:id'], async (req, res) => {
   res.json(memoryDatabase[index]);
 });
 
+// API to DELETE all active filings for a specific feedback form / category (SOFT DELETE ONLY)
+app.delete(['/api/filings/category/:category', '/filings/category/:category'], async (req, res) => {
+  const category = String(req.params.category || '').trim().toLowerCase();
+  if (!category) {
+    return res.status(400).json({ error: 'Category is required' });
+  }
+
+  const nowIso = new Date().toISOString();
+  let deletedCount = 0;
+
+  memoryDatabase = memoryDatabase.map(f => {
+    if (String(f.category || '').toLowerCase() === category && !f.isDeleted && !f.isdelete) {
+      deletedCount++;
+      return secureStorage.sealRecord({
+        ...f,
+        isDeleted: true,
+        isdelete: true,
+        deletedAt: nowIso
+      }, 'category-soft-delete');
+    }
+    return f;
+  });
+
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/filings?category=eq.${encodeURIComponent(category)}`, {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ isDeleted: true, isdelete: true, deletedAt: nowIso })
+      });
+    } catch (e) {
+      console.warn('Supabase category soft delete sync warning:', e.message);
+    }
+  }
+
+  if (deletedCount > 0) {
+    syncDatabaseToFile(`category_soft_deleted_${category}`);
+    secureStorage.logSecurityEvent({
+      action: 'CATEGORY_FILINGS_SOFT_DELETED',
+      category: category,
+      user: 'Administrator',
+      ip: req.ip,
+      details: `Soft-deleted all ${deletedCount} active record(s) in category "${category}"`
+    });
+    if (io) io.emit('filing_updated', memoryDatabase);
+  }
+
+  res.status(200).json({
+    success: true,
+    category,
+    deletedCount,
+    message: `Moved ${deletedCount} active record(s) in "${category}" to Trash`
+  });
+});
+
+// API to RESTORE all soft-deleted filings for a specific feedback form / category
+app.post(['/api/filings/category/:category/restore', '/filings/category/:category/restore'], async (req, res) => {
+  const category = String(req.params.category || '').trim().toLowerCase();
+  if (!category) {
+    return res.status(400).json({ error: 'Category is required' });
+  }
+
+  const nowIso = new Date().toISOString();
+  let restoredCount = 0;
+
+  memoryDatabase = memoryDatabase.map(f => {
+    if (String(f.category || '').toLowerCase() === category && (f.isDeleted || f.isdelete)) {
+      restoredCount++;
+      const restored = {
+        ...f,
+        isDeleted: false,
+        isdelete: false,
+        restoredAt: nowIso
+      };
+      delete restored.deletedAt;
+      return secureStorage.sealRecord(restored, 'category-restore');
+    }
+    return f;
+  });
+
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/filings?category=eq.${encodeURIComponent(category)}`, {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ isDeleted: false, isdelete: false })
+      });
+    } catch (e) {
+      console.warn('Supabase category restore sync warning:', e.message);
+    }
+  }
+
+  if (restoredCount > 0) {
+    syncDatabaseToFile(`category_restored_${category}`);
+    secureStorage.logSecurityEvent({
+      action: 'CATEGORY_FILINGS_RESTORED',
+      category: category,
+      user: 'Administrator',
+      ip: req.ip,
+      details: `Restored ${restoredCount} soft-deleted record(s) in category "${category}"`
+    });
+    if (io) io.emit('filing_updated', memoryDatabase);
+  }
+
+  res.status(200).json({
+    success: true,
+    category,
+    restoredCount,
+    message: `Restored ${restoredCount} record(s) in "${category}"`
+  });
+});
+
 // API to DELETE a filing (SOFT DELETE ONLY: marks isDeleted: true / isdelete: true, preserves record in database.json)
 app.delete(['/api/filings/:id', '/filings/:id'], async (req, res) => {
   const id = req.params.id;

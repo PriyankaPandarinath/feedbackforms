@@ -1806,19 +1806,42 @@ async function resetToSampleData() {
 }
 
 async function clearAllFilings() {
-  if (!confirm('Move all filings to Trash? Records are safely preserved with isDeleted: true (soft delete only).')) {
+  const activeFilings = (state.filings || []).filter(f => !f.isDeleted && !f.isdelete);
+  if (activeFilings.length === 0) {
+    showLiveToast('No Active Records', 'All records are already empty or in Trash.', 'ℹ️');
+    return;
+  }
+  if (!confirm(`Move all ${activeFilings.length} filings across all forms to Trash? Records are preserved with isDeleted: true (soft delete only).`)) {
     return;
   }
   const nowIso = new Date().toISOString();
+  const categories = new Set();
   state.filings.forEach(f => {
-    f.isDeleted = true;
-    f.isdelete = true;
-    f.deletedAt = nowIso;
+    if (!f.isDeleted && !f.isdelete) {
+      if (f.category) categories.add(f.category);
+      f.isDeleted = true;
+      f.isdelete = true;
+      f.deletedAt = nowIso;
+    }
   });
   await persistAllFilings(state.filings);
   renderDashboard();
   renderVault();
+  renderFormsHub();
+  updateFormsHubCounters();
   updateStorageUI();
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('filings').update({ isDeleted: true, isdelete: true, deletedAt: nowIso }).neq('id', '');
+    } catch (e) {
+      console.warn('Supabase clear-all soft delete warning:', e);
+    }
+  }
+  categories.forEach(cat => {
+    fetch(getApiUrl(`/api/filings/category/${encodeURIComponent(cat)}`), { method: 'DELETE' }).catch(() => {});
+  });
+
   showLiveToast('All Moved to Trash', 'All records marked as isDeleted (soft delete only)', '🗑️');
   closeStorageModal();
 }
@@ -3519,6 +3542,23 @@ function updateFormsHubCounters() {
     if (urlEl) {
       urlEl.textContent = `?form=${f.id}&standalone=true`;
     }
+    // Update per-form "Delete Filled Data" button on top admin bar of each portal form
+    const shareBar = document.querySelector(`.admin-share-bar[data-share-form="${f.id}"] .share-bar-actions`);
+    if (shareBar) {
+      let delBtn = shareBar.querySelector('.share-delete-btn');
+      if (!delBtn) {
+        delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm share-delete-btn';
+        delBtn.onclick = () => deleteCategoryFilings(f.category);
+        shareBar.appendChild(delBtn);
+      }
+      delBtn.innerHTML = `<span>🗑️ Delete Data (${list.length})</span>`;
+      delBtn.disabled = list.length === 0;
+      delBtn.title = list.length > 0
+        ? `Delete all ${list.length} filled records for ${f.title}`
+        : `No filled records to delete for ${f.title}`;
+    }
   });
 }
 
@@ -3559,6 +3599,9 @@ function renderFormsHub() {
           </button>
           <button type="button" class="btn-form-preview" style="background: var(--bg-hover);" onclick="viewFormResultsInVault('${f.category}')" title="View all submissions in Vault">
             <span>📊 Vault</span>
+          </button>
+          <button type="button" class="btn-form-delete" onclick="deleteCategoryFilings('${f.category}')" ${filedCount === 0 ? 'disabled' : ''} title="${filedCount > 0 ? `Delete all ${filedCount} filled records for ${escapeHtml(f.title)}` : 'No filled records to delete'}">
+            <span>🗑️ Delete (${filedCount})</span>
           </button>
         </div>
       </div>
@@ -4866,6 +4909,38 @@ function renderVault() {
     clearBtn.style.display = isFiltered ? 'inline-flex' : 'none';
   }
 
+  const headerDeleteBtn = document.getElementById('vault-category-delete-btn');
+  if (headerDeleteBtn) {
+    if (categoryFilter !== 'all') {
+      const catMeta = VAULT_CATEGORY_META[categoryFilter] || { label: categoryFilter.toUpperCase(), icon: '📄' };
+      if (statusFilter === 'deleted') {
+        const deletedInCat = (state.filings || []).filter(f => f && f.category === categoryFilter && (f.isDeleted || f.isdelete)).length;
+        if (deletedInCat > 0) {
+          headerDeleteBtn.style.display = 'inline-flex';
+          headerDeleteBtn.className = 'btn btn-sm vault-header-restore-btn';
+          headerDeleteBtn.onclick = () => restoreCategoryFilings(categoryFilter);
+          headerDeleteBtn.innerHTML = `<span>♻️ Restore All (${deletedInCat})</span>`;
+          headerDeleteBtn.title = `Restore all deleted records for ${catMeta.label}`;
+        } else {
+          headerDeleteBtn.style.display = 'none';
+        }
+      } else {
+        const activeInCat = activeFilingsList.filter(f => f.category === categoryFilter).length;
+        if (activeInCat > 0) {
+          headerDeleteBtn.style.display = 'inline-flex';
+          headerDeleteBtn.className = 'btn btn-sm vault-header-delete-btn';
+          headerDeleteBtn.onclick = () => deleteCategoryFilings(categoryFilter);
+          headerDeleteBtn.innerHTML = `<span>🗑️ Delete All ${escapeHtml(catMeta.label)} (${activeInCat})</span>`;
+          headerDeleteBtn.title = `Delete all ${activeInCat} filled records for ${catMeta.label}`;
+        } else {
+          headerDeleteBtn.style.display = 'none';
+        }
+      }
+    } else {
+      headerDeleteBtn.style.display = 'none';
+    }
+  }
+
   const countBadge = document.getElementById('vault-filtered-count');
   const countText = document.getElementById('vault-count-text');
   if (countText) {
@@ -4967,6 +5042,15 @@ function renderVault() {
             ` : `
               <button type="button" class="vault-group-filter-btn" onclick="handleVaultCategoryChange('all')">
                 <span>← All Categories</span>
+              </button>
+            `}
+            ${statusFilter === 'deleted' ? `
+              <button type="button" class="vault-group-restore-btn" onclick="restoreCategoryFilings('${escapeHtml(catKey)}')" title="Restore all ${groupItems.length} deleted ${escapeHtml(meta.label)} records">
+                <span>♻️ Restore All (${groupItems.length})</span>
+              </button>
+            ` : `
+              <button type="button" class="vault-group-delete-btn" onclick="deleteCategoryFilings('${escapeHtml(catKey)}')" title="Delete all filled ${escapeHtml(meta.label)} data">
+                <span>🗑️ Delete All (${groupItems.length})</span>
               </button>
             `}
           </div>
@@ -5289,7 +5373,9 @@ async function deleteFiling(id) {
     }
   }
 
-  fetch(`/api/filings/${id}`, { method: 'DELETE' }).catch(e => console.warn(e));
+  fetch(getApiUrl(`/api/filings/${id}`), { method: 'DELETE' }).catch(e => console.warn(e));
+  renderFormsHub();
+  updateFormsHubCounters();
   showLiveToast('Filing Deleted', `Record ${id} marked as isDeleted (soft delete only)`, '🗑️');
 }
 
@@ -5313,8 +5399,95 @@ async function restoreFiling(id) {
     } catch (e) {}
   }
 
-  fetch(`/api/filings/${id}/restore`, { method: 'POST' }).catch(e => console.warn(e));
+  fetch(getApiUrl(`/api/filings/${id}/restore`), { method: 'POST' }).catch(e => console.warn(e));
+  renderFormsHub();
+  updateFormsHubCounters();
   showLiveToast('Filing Restored', `Record ${id} restored to active filings`, '♻️');
+}
+
+async function deleteCategoryFilings(catKey) {
+  const cleanCat = String(catKey || '').trim().toLowerCase();
+  if (!cleanCat) return;
+
+  const meta = VAULT_CATEGORY_META[cleanCat] || { label: cleanCat.toUpperCase() };
+  const targets = (state.filings || []).filter(f => f && String(f.category || '').toLowerCase() === cleanCat && !f.isDeleted && !f.isdelete);
+
+  if (targets.length === 0) {
+    showLiveToast('Nothing to Delete', `No active filled records found for "${meta.label}".`, 'ℹ️');
+    return;
+  }
+
+  if (!confirm(`Delete all ${targets.length} filled records for "${meta.label}"?\n\nRecords will be moved to Trash (Deleted Records) and removed from active forms, Vault, and exports.`)) {
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  targets.forEach(item => {
+    item.isDeleted = true;
+    item.isdelete = true;
+    item.deletedAt = nowIso;
+  });
+
+  await persistAllFilings(state.filings);
+  renderDashboard();
+  renderVault();
+  renderFormsHub();
+  updateFormsHubCounters();
+  updateStorageUI();
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('filings').update({ isDeleted: true, isdelete: true, deletedAt: nowIso }).eq('category', cleanCat);
+    } catch (e) {
+      console.warn('Supabase category soft delete error:', e);
+    }
+  }
+
+  fetch(getApiUrl(`/api/filings/category/${encodeURIComponent(cleanCat)}`), { method: 'DELETE' }).catch(e => console.warn(e));
+  showLiveToast('Form Data Deleted', `Deleted all ${targets.length} records for "${meta.label}" (Recoverable in Trash)`, '🗑️');
+}
+
+async function restoreCategoryFilings(catKey) {
+  const cleanCat = String(catKey || '').trim().toLowerCase();
+  if (!cleanCat) return;
+
+  const meta = VAULT_CATEGORY_META[cleanCat] || { label: cleanCat.toUpperCase() };
+  const targets = (state.filings || []).filter(f => f && String(f.category || '').toLowerCase() === cleanCat && (f.isDeleted || f.isdelete));
+
+  if (targets.length === 0) {
+    showLiveToast('Nothing to Restore', `No deleted records found for "${meta.label}".`, 'ℹ️');
+    return;
+  }
+
+  if (!confirm(`Restore all ${targets.length} deleted records for "${meta.label}"?`)) {
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  targets.forEach(item => {
+    item.isDeleted = false;
+    item.isdelete = false;
+    item.restoredAt = nowIso;
+    delete item.deletedAt;
+  });
+
+  await persistAllFilings(state.filings);
+  renderDashboard();
+  renderVault();
+  renderFormsHub();
+  updateFormsHubCounters();
+  updateStorageUI();
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('filings').update({ isDeleted: false, isdelete: false }).eq('category', cleanCat);
+    } catch (e) {
+      console.warn('Supabase category restore error:', e);
+    }
+  }
+
+  fetch(getApiUrl(`/api/filings/category/${encodeURIComponent(cleanCat)}/restore`), { method: 'POST' }).catch(e => console.warn(e));
+  showLiveToast('Form Data Restored', `Restored ${targets.length} records for "${meta.label}"`, '♻️');
 }
 
 // Submissions for separate portal forms
@@ -8437,6 +8610,8 @@ window.clearAllFilings = clearAllFilings;
 window.submitReview = submitReview;
 window.deleteFiling = deleteFiling;
 window.restoreFiling = restoreFiling;
+window.deleteCategoryFilings = deleteCategoryFilings;
+window.restoreCategoryFilings = restoreCategoryFilings;
 window.submitFeedback = submitFeedback;
 window.submitMiniProject = submitMiniProject;
 window.submitMajorProject = submitMajorProject;
