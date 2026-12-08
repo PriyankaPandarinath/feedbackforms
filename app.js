@@ -4243,6 +4243,9 @@ function updateRoleView() {
   if (editProfileBtn) editProfileBtn.style.display = isAdm ? 'flex' : 'none';
   if (editProfileDiv) editProfileDiv.style.display = isAdm ? 'block' : 'none';
   if (emailSettingsBtn) emailSettingsBtn.style.display = isAdm ? 'flex' : 'none';
+  document.querySelectorAll('.admin-share-bar').forEach(el => {
+    el.style.display = isAdm ? '' : 'none';
+  });
 
   // Hide empty sidebar group headings & Admin badge when signed in as Team Lead
   document.querySelectorAll('.sidebar .nav-group .nav-label').forEach(lbl => {
