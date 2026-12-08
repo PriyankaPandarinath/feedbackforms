@@ -2135,8 +2135,12 @@ function selectLoginRole(role) {
   const remLabel = document.getElementById('login-remember-label');
   const btnText = document.getElementById('login-btn-text');
   const errEl = document.getElementById('login-error-alert');
+  const forgotLink = document.getElementById('login-forgot-link');
+  const leadHint = document.getElementById('login-lead-password-hint');
 
   if (errEl) errEl.style.display = 'none';
+  if (forgotLink) forgotLink.style.display = normalized === 'lead' ? 'none' : '';
+  if (leadHint) leadHint.style.display = normalized === 'lead' ? 'inline-block' : 'none';
 
   if (adminTab) {
     adminTab.classList.toggle('active', normalized === 'admin');
@@ -2174,7 +2178,9 @@ function fillSelectedDemoCredentials() {
 }
 
 function fillAdminCredentials() {
-  openForgotPasswordModal();
+  // Intentionally do not auto-fill credentials or auto-open password reset modals on load
+  const fp = document.getElementById('forgot-password-modal');
+  if (fp) fp.classList.remove('active');
 }
 
 function togglePasswordVisibility() {
@@ -3067,9 +3073,42 @@ function initApp() {
   }
 
   // =========================================================================
-  // CASE B: ADMINISTRATOR OR TEAM LEAD ENTRY (Root URL /)
+  // CASE B: ADMINISTRATOR OR TEAM LEAD ENTRY (Root URL / or ?role=lead)
   // =========================================================================
-  if (storedUser && storedUser.role === 'admin') {
+  const requestedLoginRole = (urlParams.get('role') || urlParams.get('login') || '').trim().toLowerCase();
+  const requestedLeadRoll = (urlParams.get('roll') || urlParams.get('lead') || '').trim().toUpperCase();
+  const isLeadLoginDeepLink = (requestedLoginRole === 'lead' || requestedLoginRole === 'team-lead');
+
+  const leadMatchesDeepLink = Boolean(
+    storedUser &&
+    storedUser.role === 'lead' &&
+    (!requestedLeadRoll || String(storedUser.username || '').trim().toUpperCase() === requestedLeadRoll)
+  );
+
+  if (isLeadLoginDeepLink && !leadMatchesDeepLink) {
+    // Dedicated Team Lead Login Link: open Login View on Team Lead tab directly
+    document.body.classList.remove('standalone-form-mode');
+    currentUser = null;
+    state.currentRole = 'guest';
+
+    if (loginView) {
+      loginView.classList.remove('hidden');
+      loginView.style.display = 'flex';
+    }
+    if (appContainer) {
+      appContainer.style.display = 'none';
+    }
+    selectLoginRole('lead');
+    fillAdminCredentials();
+    const userField = document.getElementById('login-username');
+    const pwdField = document.getElementById('login-password');
+    if (userField && requestedLeadRoll) {
+      userField.value = requestedLeadRoll;
+      if (pwdField) pwdField.focus();
+    } else if (userField) {
+      userField.focus();
+    }
+  } else if (storedUser && storedUser.role === 'admin') {
     // Admin is already signed in: display admin dashboard and vault
     document.body.classList.remove('standalone-form-mode');
     currentUser = SYSTEM_USERS[0];
@@ -3872,6 +3911,16 @@ function renderFormsHub() {
             <span>🗑️ Delete (${filedCount})</span>
           </button>
         </div>
+        ${f.id === 'major-portal' ? `
+        <div class="quick-form-actions" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(129, 140, 248, 0.28);">
+          <button type="button" class="btn-copy-form" style="background: rgba(139, 92, 246, 0.16); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.35);" onclick="openLeadCredentialsDispatchModal()" title="Dispatch Team Lead Login Page Link &amp; Credentials by Email (Leads Only)">
+            <span>✉️ Mail Team Leads</span>
+          </button>
+          <button type="button" class="btn-form-preview" style="background: rgba(99, 102, 241, 0.14); color: #a5b4fc;" onclick="copyTeamLeadLoginLink(this)" title="Copy Team Lead Sign-In Page Link (?role=lead)">
+            <span>🔑 Lead Login Link</span>
+          </button>
+        </div>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -9443,6 +9492,16 @@ window.handleBrandClick = handleBrandClick;
 
 // Shareable Forms Hub & Admin Links APIs
 window.copyFormShareLink = copyFormShareLink;
+window.getTeamLeadLoginLink = getTeamLeadLoginLink;
+window.copyTeamLeadLoginLink = copyTeamLeadLoginLink;
+window.openLeadCredentialsDispatchModal = openLeadCredentialsDispatchModal;
+window.closeLeadCredentialsDispatchModal = closeLeadCredentialsDispatchModal;
+window.renderLeadCredentialsDispatchTable = renderLeadCredentialsDispatchTable;
+window.onLeadDispatchEmailChange = onLeadDispatchEmailChange;
+window.toggleLeadDispatchRowCheck = toggleLeadDispatchRowCheck;
+window.selectLeadDispatchRows = selectLeadDispatchRows;
+window.saveLeadEmailsFromModal = saveLeadEmailsFromModal;
+window.dispatchSelectedLeadEmails = dispatchSelectedLeadEmails;
 window.shareFormViaWhatsApp = shareFormViaWhatsApp;
 window.previewFormAsStudent = previewFormAsStudent;
 window.viewFormResultsInVault = viewFormResultsInVault;
@@ -9993,6 +10052,428 @@ async function loadRecentEmailDispatches() {
   }
 }
 
+// =========================================================================
+// TEAM LEAD LOGIN LINK & EMAIL CREDENTIALS DISPATCH (MAJOR PROJECT LEADS ONLY)
+// =========================================================================
+const LEAD_DISPATCH_LOCAL_EMAILS_KEY = 'nnrg_major_lead_emails';
+let leadDispatchRows = [];
+let leadDispatchSelectedBatches = new Set();
+
+function getDefaultPublicAppBaseUrl() {
+  const host = (window.location && window.location.hostname) || '';
+  if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
+    return `${window.location.protocol}//${window.location.host}`;
+  }
+  return 'https://feedbackforms-nnrg-ds.vercel.app';
+}
+
+function getTeamLeadLoginLink(rollNumber = '', baseOverride = '') {
+  const loc = window.location;
+  const fallbackBase = `${loc.protocol}//${loc.host}${loc.pathname.replace(/\/index\.html$/i, '')}`.replace(/\/+$/, '');
+  const base = String(baseOverride || fallbackBase).trim().replace(/\/+$/, '');
+  const cleanRoll = String(rollNumber || '').trim().toUpperCase();
+  return cleanRoll ? `${base}/?role=lead&roll=${encodeURIComponent(cleanRoll)}` : `${base}/?role=lead`;
+}
+
+async function copyTeamLeadLoginLink(btnElement, rollNumber = '') {
+  const url = getTeamLeadLoginLink(rollNumber);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showLiveToast('Team Lead Login Link Copied!', 'Direct Team Lead sign-in URL (?role=lead) copied to clipboard.', '🔑');
+    if (btnElement) {
+      const orig = btnElement.innerHTML;
+      btnElement.innerHTML = '<span>✅ Copied!</span>';
+      setTimeout(() => { btnElement.innerHTML = orig; }, 2000);
+    }
+  } catch (err) {
+    prompt('Copy Team Lead Login Link:', url);
+  }
+}
+
+function loadLocalSavedLeadEmails() {
+  try {
+    const raw = localStorage.getItem(LEAD_DISPATCH_LOCAL_EMAILS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveLocalSavedLeadEmails(map) {
+  try {
+    localStorage.setItem(LEAD_DISPATCH_LOCAL_EMAILS_KEY, JSON.stringify(map || {}));
+  } catch (_) {}
+}
+
+function isValidDispatchEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function buildClientLeadDirectoryFallback() {
+  const batches = Array.isArray(window.MAJOR_PROJECT_BATCHES) ? window.MAJOR_PROJECT_BATCHES : [];
+  const localSaved = loadLocalSavedLeadEmails();
+  const filingEmails = {};
+
+  (state.filings || []).forEach(f => {
+    if (!f || String(f.category || '').toLowerCase() !== 'major') return;
+    const candidate = String(f.leadEmail || f.email || '').trim();
+    if (!isValidDispatchEmail(candidate)) return;
+    const lower = candidate.toLowerCase();
+    if (lower === 'priyanka.p@cse.nnrg.edu.in' || lower === 'pandari.priyanka@gmail.com') return;
+
+    const rollUpper = String(f.leadRollNumber || f.studentId || '').trim().toUpperCase();
+    const batchNum = String(f.batchNumber || '').trim();
+    const match = batches.find(b => (rollUpper && b.lead.id.toUpperCase() === rollUpper) || (batchNum && String(b.batch) === batchNum));
+    if (match && !filingEmails[match.lead.id.toUpperCase()]) {
+      filingEmails[match.lead.id.toUpperCase()] = candidate;
+    }
+  });
+
+  return batches.map(entry => {
+    const roll = String(entry.lead.id).trim().toUpperCase();
+    const email = localSaved[roll] || filingEmails[roll] || '';
+    return {
+      batch: entry.batch,
+      section: entry.section || 'Section A',
+      domain: entry.domain || '',
+      title: entry.title || '',
+      guide: entry.guide || '',
+      leadRollNumber: roll,
+      leadName: entry.lead.name,
+      email,
+      emailSource: localSaved[roll] ? 'directory' : (filingEmails[roll] ? 'filing' : 'missing'),
+      lastDispatchStatus: null,
+      lastDispatchedAt: null
+    };
+  });
+}
+
+async function openLeadCredentialsDispatchModal() {
+  if (!currentUser || currentUser.role !== 'admin') {
+    showLiveToast('Admin Only', 'Only the Super Administrator can dispatch Team Lead credential emails.', '🔒');
+    return;
+  }
+
+  const modal = document.getElementById('lead-credentials-dispatch-modal');
+  if (!modal) return;
+  modal.classList.add('active');
+
+  const baseInput = document.getElementById('lead-dispatch-base-url');
+  if (baseInput && !baseInput.dataset.userEdited) {
+    baseInput.value = getDefaultPublicAppBaseUrl();
+  }
+  const progressBanner = document.getElementById('lead-dispatch-progress-banner');
+  if (progressBanner) progressBanner.style.display = 'none';
+
+  // Seed immediately from client state/localStorage, then hydrate from /api/major-leads
+  leadDispatchRows = buildClientLeadDirectoryFallback();
+  leadDispatchSelectedBatches = new Set(leadDispatchRows.filter(r => isValidDispatchEmail(r.email)).map(r => r.batch));
+  renderLeadCredentialsDispatchTable();
+
+  try {
+    const { res, data } = await fetchApiJson('/api/major-leads');
+    if (res.ok && data && Array.isArray(data.leads)) {
+      const clientMap = {};
+      leadDispatchRows.forEach(r => { if (isValidDispatchEmail(r.email)) clientMap[r.leadRollNumber] = r.email; });
+      const localSaved = loadLocalSavedLeadEmails();
+
+      leadDispatchRows = data.leads.map(srvRow => {
+        const roll = srvRow.leadRollNumber;
+        const mergedEmail = localSaved[roll] || srvRow.email || clientMap[roll] || '';
+        return {
+          ...srvRow,
+          email: mergedEmail,
+          lastDispatchStatus: srvRow.lastDispatchStatus || null
+        };
+      });
+      leadDispatchSelectedBatches = new Set(leadDispatchRows.filter(r => isValidDispatchEmail(r.email)).map(r => r.batch));
+      renderLeadCredentialsDispatchTable();
+    }
+  } catch (e) {
+    console.warn('Lead directory fetch notice (using local directory):', e.message);
+  }
+}
+
+function closeLeadCredentialsDispatchModal() {
+  const modal = document.getElementById('lead-credentials-dispatch-modal');
+  if (modal) modal.classList.remove('active');
+}
+
+function updateLeadDispatchStats() {
+  const statsEl = document.getElementById('lead-dispatch-stats');
+  if (!statsEl) return;
+  const withEmail = leadDispatchRows.filter(r => isValidDispatchEmail(r.email)).length;
+  const selected = Array.from(leadDispatchSelectedBatches).filter(b => {
+    const row = leadDispatchRows.find(r => r.batch === b);
+    return row && isValidDispatchEmail(row.email);
+  }).length;
+  statsEl.textContent = `44 Batches (${withEmail} with Email) • ${selected} Lead(s) Selected`;
+}
+
+function renderLeadCredentialsDispatchTable() {
+  const tbody = document.getElementById('lead-dispatch-tbody');
+  if (!tbody) return;
+  const query = String(document.getElementById('lead-dispatch-search')?.value || '').trim().toLowerCase();
+
+  const filtered = leadDispatchRows.filter(row => {
+    if (!query) return true;
+    return (
+      String(row.batch).includes(query) ||
+      row.leadRollNumber.toLowerCase().includes(query) ||
+      (row.leadName || '').toLowerCase().includes(query) ||
+      (row.email || '').toLowerCase().includes(query) ||
+      (row.section || '').toLowerCase().includes(query) ||
+      (row.title || '').toLowerCase().includes(query)
+    );
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="padding:18px; text-align:center; color:#94a3b8;">No matching Team Leads found.</td></tr>`;
+    updateLeadDispatchStats();
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(row => {
+    const hasEmail = isValidDispatchEmail(row.email);
+    const checked = leadDispatchSelectedBatches.has(row.batch);
+    const status = row.runtimeStatus || row.lastDispatchStatus || (hasEmail ? 'READY' : 'MISSING');
+    let badgeStyle = 'background: rgba(148,163,184,0.16); color: #cbd5e1;';
+    let badgeText = 'Missing Email';
+
+    if (status === 'SENDING') {
+      badgeStyle = 'background: rgba(56,189,248,0.18); color: #38bdf8;';
+      badgeText = 'Sending...';
+    } else if (status === 'SENT' || status === 'SANDBOX' || status === 'SIMULATED') {
+      badgeStyle = 'background: rgba(16,185,129,0.2); color: #34d399;';
+      badgeText = status === 'SANDBOX' ? 'Sandbox Sent' : 'Sent ✓';
+    } else if (status === 'FAILED') {
+      badgeStyle = 'background: rgba(239,68,68,0.2); color: #f87171;';
+      badgeText = 'Failed';
+    } else if (hasEmail) {
+      badgeStyle = 'background: rgba(99,102,241,0.2); color: #a5b4fc;';
+      badgeText = 'Ready';
+    }
+
+    return `
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+        <td style="padding: 8px 10px; text-align: center;">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleLeadDispatchRowCheck(${row.batch}, this.checked)" />
+        </td>
+        <td style="padding: 8px 10px; white-space: nowrap;">
+          <span style="font-weight: 800; color: #e2e8f0;">Batch ${row.batch}</span><br/>
+          <span style="font-size: 0.72rem; color: #94a3b8;">${escapeHtml(row.section)}</span>
+        </td>
+        <td style="padding: 8px 10px;">
+          <div style="font-weight: 700; color: #f8fafc;">${escapeHtml(row.leadName)}</div>
+          <code style="font-size: 0.74rem; color: #38bdf8; background: rgba(56,189,248,0.12); padding: 1px 6px; border-radius: 4px;">${escapeHtml(row.leadRollNumber)}</code>
+        </td>
+        <td style="padding: 8px 10px; max-width: 200px;">
+          <div style="color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(row.title || 'Pending Title')}">${escapeHtml(row.title || 'Pending Title')}</div>
+          <div style="font-size: 0.72rem; color: #94a3b8;">${escapeHtml(row.domain || 'CSE-DS')}</div>
+        </td>
+        <td style="padding: 8px 10px;">
+          <input type="email" class="form-input" value="${escapeHtml(row.email || '')}" placeholder="Enter Team Lead email..." style="padding: 5px 8px; font-size: 0.79rem; height: 30px;" onchange="onLeadDispatchEmailChange(${row.batch}, this.value)" />
+        </td>
+        <td style="padding: 8px 10px; text-align: center; white-space: nowrap;">
+          <span id="lead-dispatch-status-${row.batch}" style="display:inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; ${badgeStyle}">${badgeText}</span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  updateLeadDispatchStats();
+}
+
+function onLeadDispatchEmailChange(batchNum, newValue) {
+  const row = leadDispatchRows.find(r => r.batch === batchNum);
+  if (!row) return;
+  row.email = String(newValue || '').trim();
+  if (isValidDispatchEmail(row.email)) {
+    leadDispatchSelectedBatches.add(row.batch);
+    row.runtimeStatus = 'READY';
+  } else {
+    leadDispatchSelectedBatches.delete(row.batch);
+    row.runtimeStatus = 'MISSING';
+  }
+  const map = loadLocalSavedLeadEmails();
+  if (row.email) map[row.leadRollNumber] = row.email;
+  else delete map[row.leadRollNumber];
+  saveLocalSavedLeadEmails(map);
+  renderLeadCredentialsDispatchTable();
+}
+
+function toggleLeadDispatchRowCheck(batchNum, checked) {
+  if (checked) leadDispatchSelectedBatches.add(batchNum);
+  else leadDispatchSelectedBatches.delete(batchNum);
+  updateLeadDispatchStats();
+}
+
+function selectLeadDispatchRows(mode) {
+  if (mode === 'none') {
+    leadDispatchSelectedBatches.clear();
+  } else if (mode === 'sec_a') {
+    leadDispatchSelectedBatches = new Set(
+      leadDispatchRows.filter(r => r.batch >= 1 && r.batch <= 22 && isValidDispatchEmail(r.email)).map(r => r.batch)
+    );
+  } else if (mode === 'sec_b') {
+    leadDispatchSelectedBatches = new Set(
+      leadDispatchRows.filter(r => r.batch >= 23 && r.batch <= 44 && isValidDispatchEmail(r.email)).map(r => r.batch)
+    );
+  } else {
+    leadDispatchSelectedBatches = new Set(
+      leadDispatchRows.filter(r => isValidDispatchEmail(r.email)).map(r => r.batch)
+    );
+  }
+  const master = document.getElementById('lead-dispatch-master-check');
+  if (master) master.checked = mode !== 'none';
+  renderLeadCredentialsDispatchTable();
+}
+
+async function saveLeadEmailsFromModal() {
+  const emailMap = {};
+  leadDispatchRows.forEach(r => {
+    emailMap[r.leadRollNumber] = r.email || '';
+  });
+  saveLocalSavedLeadEmails(emailMap);
+
+  const btn = document.getElementById('lead-save-emails-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const { res, data } = await fetchApiJson('/api/major-leads/emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emails: emailMap })
+    });
+    if (res.ok && data && data.success) {
+      showLiveToast('Lead Emails Saved', 'Saved Team Lead email addresses to directory.', '💾');
+    } else {
+      showLiveToast('Saved Locally', 'Saved email addresses in browser storage.', '💾');
+    }
+  } catch (_) {
+    showLiveToast('Saved Locally', 'Saved email addresses in browser storage.', '💾');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function dispatchSelectedLeadEmails() {
+  const targets = leadDispatchRows.filter(r => leadDispatchSelectedBatches.has(r.batch) && isValidDispatchEmail(r.email));
+  if (targets.length === 0) {
+    alert('Please select at least one Batch Team Lead with a valid email address.');
+    return;
+  }
+
+  const baseInput = document.getElementById('lead-dispatch-base-url');
+  const loginBaseUrl = String(baseInput?.value || getDefaultPublicAppBaseUrl()).trim().replace(/\/+$/, '');
+  const sendBtn = document.getElementById('lead-dispatch-send-btn');
+  const banner = document.getElementById('lead-dispatch-progress-banner');
+
+  let smtpConfig = null;
+  try {
+    const raw = localStorage.getItem('nnrg_smtp_config');
+    if (raw) smtpConfig = JSON.parse(raw);
+  } catch (_) {}
+
+  const customEmails = {};
+  leadDispatchRows.forEach(r => {
+    if (isValidDispatchEmail(r.email)) customEmails[r.leadRollNumber] = r.email;
+  });
+  saveLocalSavedLeadEmails(customEmails);
+
+  if (sendBtn) {
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span>⏳ Dispatching Emails...</span>';
+  }
+  if (banner) {
+    banner.style.display = 'block';
+    banner.style.background = 'rgba(56, 189, 248, 0.12)';
+    banner.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+    banner.style.color = '#7dd3fc';
+    banner.innerHTML = `Preparing to dispatch Team Lead login credentials to <strong>${targets.length}</strong> Lead(s)...`;
+  }
+
+  let sentCount = 0;
+  let failedCount = 0;
+  let needsConfig = false;
+  let lastError = '';
+
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i];
+    t.runtimeStatus = 'SENDING';
+    renderLeadCredentialsDispatchTable();
+
+    if (banner) {
+      banner.innerHTML = `⏳ Sending ${i + 1} of ${targets.length}: <strong>Batch ${t.batch} — ${escapeHtml(t.leadName)}</strong> (${escapeHtml(t.email)})...`;
+    }
+
+    try {
+      const { data } = await fetchApiJson('/api/email/send-lead-credentials', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batches: [t.batch],
+          customEmails: { [t.leadRollNumber]: t.email },
+          loginBaseUrl,
+          smtpConfig
+        })
+      });
+
+      const r = data && Array.isArray(data.results) ? data.results[0] : null;
+      if (r && (r.status === 'SENT' || r.status === 'SANDBOX' || r.status === 'SIMULATED')) {
+        sentCount++;
+        t.runtimeStatus = r.status;
+      } else {
+        failedCount++;
+        t.runtimeStatus = 'FAILED';
+        lastError = (r && r.error) || (data && data.error) || 'SMTP delivery failed';
+        if (data && data.needsConfig) {
+          needsConfig = true;
+          break;
+        }
+      }
+    } catch (err) {
+      failedCount++;
+      t.runtimeStatus = 'FAILED';
+      lastError = err.message;
+    }
+    renderLeadCredentialsDispatchTable();
+  }
+
+  if (sendBtn) {
+    sendBtn.disabled = false;
+    sendBtn.innerHTML = '<span>🚀 Send Login Link &amp; Credentials to Selected Leads</span>';
+  }
+
+  if (banner) {
+    if (needsConfig) {
+      banner.style.background = 'rgba(245, 158, 11, 0.14)';
+      banner.style.border = '1px solid rgba(245, 158, 11, 0.4)';
+      banner.style.color = '#fde68a';
+      banner.innerHTML = `⚠️ <strong>SMTP Configuration Needed:</strong> ${escapeHtml(lastError)}. Click <strong>⚙️ SMTP</strong> above to verify your mail credentials.`;
+    } else if (failedCount === 0 && sentCount > 0) {
+      banner.style.background = 'rgba(16, 185, 129, 0.15)';
+      banner.style.border = '1px solid rgba(16, 185, 129, 0.4)';
+      banner.style.color = '#6ee7b7';
+      banner.innerHTML = `✅ <strong>Dispatch Complete!</strong> Sent dedicated Team Lead login links &amp; credentials to <strong>${sentCount}</strong> Batch Team Lead(s) only.`;
+      showLiveToast('Team Lead Emails Sent!', `Dispatched credentials to ${sentCount} Batch Lead(s).`, '✉️');
+    } else {
+      banner.style.background = 'rgba(239, 68, 68, 0.14)';
+      banner.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+      banner.style.color = '#fca5a5';
+      banner.innerHTML = `Dispatched <strong>${sentCount}</strong> email(s); <strong>${failedCount}</strong> failed${lastError ? ` (${escapeHtml(lastError)})` : ''}.`;
+    }
+  }
+}
+
 /* ==========================================================================
    PROGRESSIVE WEB APP (PWA) MOBILE INSTALLATION CONTROLS
    ========================================================================== */
@@ -10395,14 +10876,22 @@ function rejectUserInApp() {}
 function updateApprovalsBadge() {}
 function refreshPendingUsersCount() {}
 
-// Clear login inputs on initial DOM load so credentials are never pre-filled
+// Clear password (and username unless deep-linked via ?role=lead&roll=...) on initial DOM load
 document.addEventListener('DOMContentLoaded', () => {
+  const urlParams = new URLSearchParams(window.location.search || '');
+  const deepLinkRoll = (urlParams.get('roll') || urlParams.get('lead') || '').trim().toUpperCase();
+  const deepLinkRole = (urlParams.get('role') || urlParams.get('login') || '').trim().toLowerCase();
+  const preserveLeadRoll = (deepLinkRole === 'lead' || deepLinkRole === 'team-lead') && Boolean(deepLinkRoll);
+
   const u = document.getElementById('login-username');
   const p = document.getElementById('login-password');
-  if (u) u.value = '';
+  if (u && !preserveLeadRoll) u.value = '';
   if (p) p.value = '';
   setTimeout(() => {
-    if (u) u.value = '';
+    if (u) {
+      if (preserveLeadRoll) u.value = deepLinkRoll;
+      else u.value = '';
+    }
     if (p) p.value = '';
   }, 100);
 });

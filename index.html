@@ -105,7 +105,8 @@
               <input type="checkbox" id="login-remember-check" checked />
               <span id="login-remember-label">Remember SuperAdmin session</span>
             </label>
-            <a href="javascript:void(0)" onclick="openForgotPasswordModal()" class="login-forgot-link">Forgot Password?</a>
+            <a href="javascript:void(0)" onclick="openForgotPasswordModal()" id="login-forgot-link" class="login-forgot-link">Forgot Password?</a>
+            <span id="login-lead-password-hint" style="display: none; font-size: 0.78rem; color: #a5b4fc; font-weight: 600;">🔑 Password = Roll No</span>
           </div>
 
           <button type="submit" class="login-submit-btn" id="login-submit-btn">
@@ -461,6 +462,14 @@
                 </button>
                 <button type="button" class="btn-form-preview" onclick="previewFormAsStudent('major-portal')" title="Preview Form">
                   <span>👁️</span>
+                </button>
+              </div>
+              <div class="quick-form-actions" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(129, 140, 248, 0.28);">
+                <button type="button" class="btn-copy-form" style="background: rgba(139, 92, 246, 0.16); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.35);" onclick="openLeadCredentialsDispatchModal()" title="Email login link &amp; credentials to Major Project Team Leads only">
+                  <span>✉️ Mail Team Leads</span>
+                </button>
+                <button type="button" class="btn-form-preview" style="background: rgba(99, 102, 241, 0.14); color: #a5b4fc;" onclick="copyTeamLeadLoginLink(this)" title="Copy Team Lead Sign-In Page Link (?role=lead)">
+                  <span>🔑 Lead Login Link</span>
                 </button>
               </div>
             </div>
@@ -1837,6 +1846,12 @@
               </button>
               <button type="button" class="btn btn-sm btn-whatsapp share-wa-btn" onclick="shareFormViaWhatsApp('major-portal')">
                 <span>📲 WhatsApp</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" style="border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe;" onclick="copyTeamLeadLoginLink(this)" title="Copy direct Team Lead Login Page URL">
+                <span>🔑 Lead Login Link</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" style="background: linear-gradient(135deg, #6366f1, #7c3aed); border: none;" onclick="openLeadCredentialsDispatchModal()" title="Dispatch Team Lead login link &amp; credentials by email (Leads Only)">
+                <span>✉️ Mail Lead Credentials</span>
               </button>
             </div>
           </div>
@@ -7099,12 +7114,17 @@
       <div class="modal-body" style="gap: 14px; display: flex; flex-direction: column; overflow-y: auto; padding: 18px 24px; flex: 1 1 auto; min-height: 0;">
         
         <!-- Service Overview Badge -->
-        <div style="background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 10px; padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;">
-          <span style="font-size: 1.3rem;">📬</span>
-          <div style="font-size: 0.84rem; line-height: 1.5; color: #cbd5e1;">
-            <strong style="color: #60a5fa;">Automatic Submitter Receipt Copy:</strong>
-            Whenever a student or faculty member enters their email address and submits any form, the system automatically sends an official branded PDF-style HTML confirmation receipt with SHA-256 seal directly to their inbox.
+        <div style="background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 220px;">
+            <span style="font-size: 1.3rem;">📬</span>
+            <div style="font-size: 0.84rem; line-height: 1.5; color: #cbd5e1;">
+              <strong style="color: #60a5fa;">Automatic Submitter Receipt Copy:</strong>
+              Whenever a student or faculty member enters their email address and submits any form, the system automatically sends an official branded PDF-style HTML confirmation receipt with SHA-256 seal directly to their inbox.
+            </div>
           </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="closeEmailSettingsModal(); openLeadCredentialsDispatchModal();" style="background: linear-gradient(135deg, #6366f1, #7c3aed); border: none; white-space: nowrap; font-weight: 700;">
+            <span>🔐 Mail Team Lead Logins</span>
+          </button>
         </div>
 
         <!-- Section Navigation Pills for Desktop & Mobile Compatibility -->
@@ -7249,6 +7269,101 @@
           </button>
           <button type="button" class="btn btn-primary" id="email-save-btn" onclick="saveEmailSettings(event)" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); border: none; font-weight: 700; padding: 10px 22px; cursor: pointer;">
             <span>💾 Save Email Configuration</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MAJOR PROJECT TEAM LEAD LOGIN CREDENTIALS EMAIL DISPATCH MODAL (LEADS ONLY) -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="lead-credentials-dispatch-modal" onclick="if(event.target===this) closeLeadCredentialsDispatchModal()">
+    <div class="modal-content" style="max-width: 980px; width: 96%; max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); display: flex; flex-direction: column; overflow: hidden;">
+      <div class="modal-header" style="background: linear-gradient(135deg, rgba(79, 70, 229, 0.22), rgba(124, 58, 237, 0.2));">
+        <h3 class="modal-title" style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.3rem;">🔐</span>
+          <span>Dispatch Team Lead Login Links &amp; Credentials (Major Project — Leads Only)</span>
+        </h3>
+        <button type="button" class="modal-close" onclick="closeLeadCredentialsDispatchModal()" aria-label="Close modal">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0;">
+        <!-- Policy Notice -->
+        <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 10px; padding: 10px 14px; font-size: 0.83rem; line-height: 1.5; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div style="flex: 1; min-width: 240px;">
+            <strong style="color: #c4b5fd;">👥 Strictly Team Leads Only (Batches 1–44):</strong>
+            Each email sends the dedicated Team Lead Login Link (<code>?role=lead&amp;roll=&lt;ROLL&gt;</code>) along with that Lead's Username &amp; Default Password (Roll No). Non-lead team members are never included or mailed.
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="copyTeamLeadLoginLink(this)" style="border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe; white-space: nowrap;">
+            <span>📋 Copy General Lead Login Link</span>
+          </button>
+        </div>
+
+        <!-- Base URL & Filter Controls -->
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 10px; align-items: end; flex-wrap: wrap;">
+          <div>
+            <label class="form-label" for="lead-dispatch-base-url" style="margin-bottom: 4px; font-size: 0.78rem;">Team Lead Login Page Base URL (included in email link)</label>
+            <input type="url" class="form-input" id="lead-dispatch-base-url" value="https://feedbackforms-nnrg-ds.vercel.app" placeholder="https://feedbackforms-nnrg-ds.vercel.app" />
+          </div>
+          <div>
+            <label class="form-label" for="lead-dispatch-search" style="margin-bottom: 4px; font-size: 0.78rem;">Filter Batch / Roll No / Lead Name</label>
+            <input type="text" class="form-input" id="lead-dispatch-search" placeholder="Search batch, roll no, name..." oninput="renderLeadCredentialsDispatchTable()" />
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="saveLeadEmailsFromModal()" id="lead-save-emails-btn" title="Save updated email addresses to directory">
+              <span>💾 Save Emails</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="closeLeadCredentialsDispatchModal(); openEmailSettingsModal();" title="Configure SMTP Mail Server">
+              <span>⚙️ SMTP</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bulk Selection Toolbar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="selectLeadDispatchRows('with_email')">Select All With Email</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="selectLeadDispatchRows('sec_a')">Sec A (1–22)</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="selectLeadDispatchRows('sec_b')">Sec B (23–44)</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="selectLeadDispatchRows('none')">Clear Selection</button>
+          </div>
+          <div id="lead-dispatch-stats" style="font-size: 0.8rem; color: #94a3b8; font-weight: 600;">
+            Loading 44 Team Leads...
+          </div>
+        </div>
+
+        <!-- Progress & Summary Banner -->
+        <div id="lead-dispatch-progress-banner" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; line-height: 1.45;"></div>
+
+        <!-- Directory Table (44 Batch Team Leads Only) -->
+        <div style="border: 1px solid var(--border-color); border-radius: 10px; overflow: auto; max-height: 350px; background: rgba(15, 23, 42, 0.45);">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.81rem;">
+            <thead style="position: sticky; top: 0; background: #1e1b4b; z-index: 2;">
+              <tr>
+                <th style="padding: 9px 10px; text-align: center; width: 38px;"><input type="checkbox" id="lead-dispatch-master-check" onchange="selectLeadDispatchRows(this.checked ? 'with_email' : 'none')" /></th>
+                <th style="padding: 9px 10px; text-align: left;">Batch</th>
+                <th style="padding: 9px 10px; text-align: left;">Team Lead (Roll No &amp; Name)</th>
+                <th style="padding: 9px 10px; text-align: left;">Project / Domain</th>
+                <th style="padding: 9px 10px; text-align: left; min-width: 245px;">Team Lead Email Address</th>
+                <th style="padding: 9px 10px; text-align: center;">Mail Status</th>
+              </tr>
+            </thead>
+            <tbody id="lead-dispatch-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: rgba(15, 23, 42, 0.55); padding: 12px 22px;">
+        <div style="font-size: 0.78rem; color: #94a3b8;">
+          Credentials sent: <strong>Username = Roll No</strong> &bull; <strong>Password = Roll No</strong> &bull; <strong>Link = <code>/?role=lead&amp;roll=...</code></strong>
+        </div>
+        <div style="display: flex; gap: 10px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary" onclick="closeLeadCredentialsDispatchModal()">Close</button>
+          <button type="button" class="btn btn-primary" id="lead-dispatch-send-btn" onclick="dispatchSelectedLeadEmails()" style="background: linear-gradient(135deg, #6366f1, #7c3aed); border: none; font-weight: 700; padding: 10px 20px;">
+            <span>🚀 Send Login Link &amp; Credentials to Selected Leads</span>
           </button>
         </div>
       </div>
@@ -7474,7 +7589,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="major-batches.js?v=1.0.0"></script>
-  <script src="app.js?v=8.2.0"></script>
+  <script src="app.js?v=8.3.0"></script>
 
 </body>
 </html>

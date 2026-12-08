@@ -245,6 +245,7 @@ app.post(['/api/filings', '/filings'], async (req, res) => {
         else memoryDatabase.unshift(sealedCreated);
         syncDatabaseToFile('supabase_post');
         if (io) io.emit('filing_updated', memoryDatabase);
+        captureLeadEmailFromFiling(sealedCreated);
         // Automatically dispatch submission receipt copy to recipient email asynchronously
         const clientSmtpConfig = req.body?.smtpConfig;
         emailService.sendFilingReceiptEmail(sealedCreated, null, clientSmtpConfig).catch(err => {
@@ -266,6 +267,7 @@ app.post(['/api/filings', '/filings'], async (req, res) => {
 
   // Atomically write database.json and create rolling backup snapshot
   syncDatabaseToFile('new_filing_submitted');
+  captureLeadEmailFromFiling(newFiling);
 
   // Log to tamper-evident security audit trail
   secureStorage.logSecurityEvent({
@@ -745,6 +747,327 @@ app.get(['/api/email/dispatches'], (req, res) => {
     res.json(dispatches);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// =========================================================================
+// MAJOR PROJECT TEAM LEAD EMAIL DIRECTORY & CREDENTIAL DISPATCH (LEADS ONLY)
+// =========================================================================
+const LEAD_EMAILS_FILE = path.join(__dirname, 'data', 'lead_emails.json');
+let inMemoryLeadEmails = null;
+
+function isValidEmailStr(val) {
+  return typeof val === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
+}
+
+function loadLeadEmails() {
+  if (inMemoryLeadEmails && typeof inMemoryLeadEmails === 'object') {
+    return { ...inMemoryLeadEmails };
+  }
+  try {
+    if (fs.existsSync(LEAD_EMAILS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LEAD_EMAILS_FILE, 'utf-8'));
+      if (parsed && typeof parsed === 'object') {
+        inMemoryLeadEmails = parsed;
+        return { ...parsed };
+      }
+    }
+  } catch (e) {
+    console.warn('[LEAD EMAILS] Read warning:', e.message);
+  }
+  return {};
+}
+
+function saveLeadEmailsMap(updates) {
+  const current = loadLeadEmails();
+  const next = { ...current };
+  if (updates && typeof updates === 'object') {
+    for (const [k, v] of Object.entries(updates)) {
+      const cleanKey = String(k || '').trim().toUpperCase();
+      const cleanVal = String(v || '').trim();
+      if (!cleanKey) continue;
+      if (cleanVal === '') {
+        delete next[cleanKey];
+      } else if (isValidEmailStr(cleanVal)) {
+        next[cleanKey] = cleanVal;
+      }
+    }
+  }
+  inMemoryLeadEmails = next;
+  try {
+    const dir = path.dirname(LEAD_EMAILS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    secureStorage.atomicWriteJson(LEAD_EMAILS_FILE, next);
+  } catch (e) {
+    console.warn('[LEAD EMAILS] Storage write notice (kept in memory):', e.message);
+  }
+  return next;
+}
+
+function captureLeadEmailFromFiling(filing) {
+  if (!filing || String(filing.category || '').toLowerCase() !== 'major') return;
+  const candidateEmail = String(filing.leadEmail || filing.email || '').trim();
+  if (!isValidEmailStr(candidateEmail)) return;
+  if (candidateEmail.toLowerCase() === 'priyanka.p@cse.nnrg.edu.in') return;
+
+  const rollUpper = String(filing.leadRollNumber || filing.studentId || '').trim().toUpperCase();
+  const batchNum = String(filing.batchNumber || '').trim();
+  const batchEntry = (majorBatches.MAJOR_PROJECT_BATCHES || []).find(
+    b => (rollUpper && b.lead && b.lead.id.toUpperCase() === rollUpper) || (batchNum && String(b.batch) === batchNum)
+  );
+  if (batchEntry && batchEntry.lead && batchEntry.lead.id) {
+    const current = loadLeadEmails();
+    const key = batchEntry.lead.id.toUpperCase();
+    if (!current[key]) {
+      saveLeadEmailsMap({ [key]: candidateEmail });
+    }
+  }
+}
+
+async function getMajorFilingsSnapshotForLeads() {
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL}/rest/v1/filings?select=batchNumber,leadRollNumber,studentId,leadEmail,email,submittedAt&category=eq.major&order=submittedAt.desc`,
+        { headers: buildSupabaseHeaders() }
+      );
+      if (resp.ok) {
+        const rows = await resp.json();
+        if (Array.isArray(rows)) return rows;
+      }
+    } catch (_) {}
+  }
+  return (memoryDatabase || []).filter(f => String(f.category || '').toLowerCase() === 'major');
+}
+
+function buildMajorLeadsDirectory(filingsSnapshot = [], customMap = null) {
+  const saved = loadLeadEmails();
+  const dispatches = emailService.getDispatches().filter(d => d && d.category === 'TEAM_LEAD_CREDENTIALS');
+  const fromFilings = {};
+
+  for (const f of filingsSnapshot) {
+    if (!f) continue;
+    const candidateEmail = String(f.leadEmail || f.email || '').trim();
+    if (!isValidEmailStr(candidateEmail)) continue;
+    const lowerEmail = candidateEmail.toLowerCase();
+    if (lowerEmail === 'priyanka.p@cse.nnrg.edu.in' || lowerEmail === 'pandari.priyanka@gmail.com') continue;
+
+    const rollUpper = String(f.leadRollNumber || f.studentId || '').trim().toUpperCase();
+    const batchNum = String(f.batchNumber || '').trim();
+    const match = (majorBatches.MAJOR_PROJECT_BATCHES || []).find(
+      b => (rollUpper && b.lead && b.lead.id.toUpperCase() === rollUpper) || (batchNum && String(b.batch) === batchNum)
+    );
+    if (match && match.lead && !fromFilings[match.lead.id.toUpperCase()]) {
+      fromFilings[match.lead.id.toUpperCase()] = candidateEmail;
+    }
+  }
+
+  return (majorBatches.MAJOR_PROJECT_BATCHES || []).map(entry => {
+    const roll = String(entry.lead.id).trim().toUpperCase();
+    const batchKey = String(entry.batch);
+    const customEmail = customMap && (customMap[roll] || customMap[batchKey] || '');
+    const resolvedEmail = (customEmail && isValidEmailStr(customEmail))
+      ? customEmail.trim()
+      : (saved[roll] || saved[batchKey] || fromFilings[roll] || '');
+    const emailSource = (customEmail && isValidEmailStr(customEmail))
+      ? 'custom'
+      : (saved[roll] || saved[batchKey])
+        ? 'directory'
+        : fromFilings[roll]
+          ? 'filing'
+          : 'missing';
+    const lastDispatch = dispatches.find(
+      d => String(d.rollNumber || '').toUpperCase() === roll || String(d.batchNumber || '') === batchKey
+    );
+
+    return {
+      batch: entry.batch,
+      section: entry.section || 'Section A',
+      domain: entry.domain || '',
+      title: entry.title || '',
+      guide: entry.guide || '',
+      leadRollNumber: roll,
+      leadName: entry.lead.name,
+      email: resolvedEmail,
+      emailSource,
+      lastDispatchStatus: lastDispatch ? lastDispatch.status : null,
+      lastDispatchedAt: lastDispatch ? lastDispatch.timestamp : null
+    };
+  });
+}
+
+// GET /api/major-leads: Directory of all 44 Batch Team Leads (Leads Only) and their emails
+app.get(['/api/major-leads', '/api/major-leads/'], async (req, res) => {
+  try {
+    const snapshot = await getMajorFilingsSnapshotForLeads();
+    const leads = buildMajorLeadsDirectory(snapshot);
+    res.json({ success: true, total: leads.length, leads });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/major-leads/emails: Persist updated Team Lead emails
+app.post(['/api/major-leads/emails'], (req, res) => {
+  try {
+    const { emails } = req.body || {};
+    if (!emails || typeof emails !== 'object') {
+      return res.status(400).json({ success: false, error: 'Expected { emails: { [rollNo]: email } } map.' });
+    }
+    const validUpdates = {};
+    for (const [key, val] of Object.entries(emails)) {
+      const cleanKey = String(key || '').trim().toUpperCase();
+      const matched = (majorBatches.MAJOR_PROJECT_BATCHES || []).find(
+        b => b.lead && (b.lead.id.toUpperCase() === cleanKey || String(b.batch) === cleanKey)
+      );
+      if (matched) {
+        validUpdates[matched.lead.id.toUpperCase()] = String(val || '').trim();
+      }
+    }
+    const saved = saveLeadEmailsMap(validUpdates);
+    secureStorage.logSecurityEvent({
+      action: 'LEAD_EMAILS_UPDATED',
+      user: 'Administrator',
+      ip: req.ip,
+      details: `Updated Team Lead email directory (${Object.keys(validUpdates).length} batch entries)`
+    });
+    res.json({ success: true, count: Object.keys(saved).length, emails: saved });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/email/send-lead-credentials: Dispatch Team Lead login URL & credentials (LEADS ONLY)
+app.post(['/api/email/send-lead-credentials'], async (req, res) => {
+  try {
+    const { batches, rollNumbers, customEmails, loginBaseUrl, smtpConfig, allowSandboxFallback } = req.body || {};
+    const batchesList = majorBatches.MAJOR_PROJECT_BATCHES || [];
+
+    // Reject explicit attempts to send to non-lead members
+    if (Array.isArray(rollNumbers) && rollNumbers.length > 0) {
+      const cleanRolls = rollNumbers.map(r => String(r || '').trim().toUpperCase()).filter(Boolean);
+      const nonLeadHits = [];
+      for (const r of cleanRolls) {
+        const isLead = batchesList.some(b => b.lead && b.lead.id.toUpperCase() === r);
+        if (!isLead) nonLeadHits.push(r);
+      }
+      if (nonLeadHits.length > 0) {
+        return res.status(403).json({
+          success: false,
+          error: `Restricted to Major Project Team Leads only. Rejected non-lead roll number(s): ${nonLeadHits.join(', ')}`
+        });
+      }
+    }
+
+    // Persist any newly supplied valid custom emails for future dispatches
+    if (customEmails && typeof customEmails === 'object') {
+      const normalized = {};
+      for (const [k, v] of Object.entries(customEmails)) {
+        const cleanKey = String(k || '').trim().toUpperCase();
+        const m = batchesList.find(b => b.lead && (b.lead.id.toUpperCase() === cleanKey || String(b.batch) === cleanKey));
+        if (m && isValidEmailStr(String(v || ''))) {
+          normalized[m.lead.id.toUpperCase()] = String(v).trim();
+        }
+      }
+      if (Object.keys(normalized).length > 0) saveLeadEmailsMap(normalized);
+    }
+
+    const snapshot = await getMajorFilingsSnapshotForLeads();
+    const directory = buildMajorLeadsDirectory(snapshot, customEmails || null);
+
+    let targets = [];
+    if (batches === 'all') {
+      targets = directory;
+    } else if (Array.isArray(batches) && batches.length > 0) {
+      const set = new Set(batches.map(n => String(n).trim()));
+      targets = directory.filter(d => set.has(String(d.batch)));
+    } else if (Array.isArray(rollNumbers) && rollNumbers.length > 0) {
+      const set = new Set(rollNumbers.map(r => String(r || '').trim().toUpperCase()));
+      targets = directory.filter(d => set.has(d.leadRollNumber));
+    } else {
+      return res.status(400).json({ success: false, error: 'Specify batches array, rollNumbers array, or batches: "all".' });
+    }
+
+    const results = [];
+    let sentCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let needsConfig = false;
+
+    for (const target of targets) {
+      const batchEntry = batchesList.find(b => b.batch === target.batch);
+      if (!target.email || !isValidEmailStr(target.email)) {
+        skippedCount++;
+        results.push({
+          batch: target.batch,
+          roll: target.leadRollNumber,
+          name: target.leadName,
+          email: '',
+          status: 'SKIPPED_NO_EMAIL',
+          error: 'No email address saved for this Team Lead'
+        });
+        continue;
+      }
+
+      const sendRes = await emailService.sendTeamLeadLoginCredentialsEmail(batchEntry, target.email, {
+        loginBaseUrl: loginBaseUrl || 'https://feedbackforms-nnrg-ds.vercel.app',
+        smtpConfig,
+        allowSandboxFallback: Boolean(allowSandboxFallback)
+      });
+
+      if (sendRes.success) {
+        sentCount++;
+        results.push({
+          batch: target.batch,
+          roll: target.leadRollNumber,
+          name: target.leadName,
+          email: target.email,
+          status: sendRes.simulated ? 'SIMULATED' : (sendRes.sandbox ? 'SANDBOX' : 'SENT'),
+          loginUrl: sendRes.loginUrl,
+          messageId: sendRes.messageId,
+          previewUrl: sendRes.previewUrl || null
+        });
+      } else {
+        failedCount++;
+        if (sendRes.needsConfig) needsConfig = true;
+        results.push({
+          batch: target.batch,
+          roll: target.leadRollNumber,
+          name: target.leadName,
+          email: target.email,
+          status: 'FAILED',
+          error: sendRes.error || 'Email delivery failed'
+        });
+        if (sendRes.needsConfig) break;
+      }
+
+      if (targets.length > 1) {
+        await new Promise(r => setTimeout(r, 120));
+      }
+    }
+
+    if (sentCount > 0) {
+      secureStorage.logSecurityEvent({
+        action: 'TEAM_LEAD_CREDENTIALS_MAILED',
+        category: 'major',
+        user: 'Administrator',
+        ip: req.ip,
+        details: `Dispatched Team Lead login link & credentials to ${sentCount} Batch Lead(s) (Skipped: ${skippedCount}, Failed: ${failedCount})`
+      });
+    }
+
+    res.json({
+      success: sentCount > 0 || (failedCount === 0 && !needsConfig),
+      totalRequested: targets.length,
+      sentCount,
+      skippedCount,
+      failedCount,
+      needsConfig,
+      results
+    });
+  } catch (err) {
+    console.error('[EMAIL API] Send lead credentials error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

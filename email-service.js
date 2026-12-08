@@ -924,6 +924,225 @@ async function sendRegistrationConfirmationEmail(userEmail, userName, approvedBy
   }
 }
 
+function escapeEmailHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Send Dedicated Team Lead Login Page Link & Credentials (Strictly for Batch Team Leads Only)
+async function sendTeamLeadLoginCredentialsEmail(batchEntry, recipientEmail, options = {}) {
+  if (!batchEntry || !batchEntry.lead || !batchEntry.lead.id) {
+    return { success: false, error: 'Valid Major Project Batch Team Lead entry is required.' };
+  }
+
+  const cleanRecipient = String(recipientEmail || '').trim();
+  if (!cleanRecipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanRecipient)) {
+    return { success: false, error: 'A valid Team Lead email address is required.', skipped: true };
+  }
+
+  const config = mergeOverrideConfig(loadConfig(), options.smtpConfig);
+  const allowSandbox = Boolean(options.allowSandboxFallback);
+  const transportRes = await buildTransporter(config, { allowSandboxFallback: allowSandbox });
+
+  if (!transportRes.transporter) {
+    logDispatch({
+      filingId: `BATCH-${batchEntry.batch}`,
+      to: cleanRecipient,
+      subject: `Major Project Team Lead Login Credentials — Batch ${batchEntry.batch}`,
+      category: 'TEAM_LEAD_CREDENTIALS',
+      status: 'FAILED (Not Configured)',
+      error: transportRes.error
+    });
+    return {
+      success: false,
+      needsConfig: true,
+      error: transportRes.error,
+      to: cleanRecipient
+    };
+  }
+
+  const leadRoll = String(batchEntry.lead.id).trim().toUpperCase();
+  const leadName = escapeEmailHtml(batchEntry.lead.name || 'Team Lead');
+  const batchNum = escapeEmailHtml(batchEntry.batch);
+  const section = escapeEmailHtml(batchEntry.section || 'Section A');
+  const projectTitle = escapeEmailHtml(batchEntry.title || 'Pending Title Selection');
+  const domain = escapeEmailHtml(batchEntry.domain || 'CSE-Data Science');
+  const guide = escapeEmailHtml(batchEntry.guide || 'Assigned Guide');
+  const memberCount = Array.isArray(batchEntry.members) ? batchEntry.members.length : 0;
+
+  const rawBase = String(options.loginBaseUrl || process.env.APP_PUBLIC_URL || 'https://feedbackforms-nnrg-ds.vercel.app').trim().replace(/\/+$/, '');
+  const loginUrl = `${rawBase}/?role=lead&roll=${encodeURIComponent(leadRoll)}`;
+  const genericLeadLoginUrl = `${rawBase}/?role=lead`;
+  const fromAddress = config.from || '"Mrs. Priyanka Pandarinath" <priyanka.p@cse.nnrg.edu.in>';
+  const subject = `🔐 Major Project Team Lead Portal Login — Batch ${batchEntry.batch} (${leadRoll})`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Major Project Team Lead Portal Login</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0b0f19; margin: 0; padding: 24px 12px; color: #f8fafc; }
+    .container { max-width: 600px; margin: 0 auto; background: #0f172a; border-radius: 14px; border: 1px solid #312e81; overflow: hidden; box-shadow: 0 10px 36px rgba(0,0,0,0.45); }
+    .header { background: linear-gradient(135deg, #4f46e5, #7c3aed); padding: 24px 28px; color: #ffffff; }
+    .inst-tag { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #ddd6fe; font-weight: 800; }
+    .dept-title { font-size: 18px; font-weight: 800; color: #ffffff; margin: 4px 0 0 0; }
+    .badge-only { display: inline-block; margin-top: 10px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3); color: #ffffff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.4px; }
+    .content { padding: 26px 28px 24px 28px; }
+    .greeting { font-size: 16px; font-weight: 700; color: #f8fafc; margin: 0 0 10px 0; }
+    .intro { font-size: 13.5px; line-height: 1.6; color: #cbd5e1; margin: 0 0 18px 0; }
+    .info-box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; font-size: 13px; color: #e2e8f0; }
+    .cred-box { background: linear-gradient(135deg, rgba(79, 70, 229, 0.18), rgba(124, 58, 237, 0.14)); border: 1.5px solid #818cf8; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+    .cred-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #a5b4fc; margin-bottom: 10px; }
+    .cred-row { margin: 6px 0; font-size: 14px; color: #f8fafc; }
+    .cred-code { display: inline-block; background: #0b0f19; border: 1px solid #4f46e5; padding: 3px 10px; border-radius: 6px; font-family: 'Courier New', Courier, monospace; font-weight: 800; color: #38bdf8; letter-spacing: 0.6px; }
+    .btn-wrap { text-align: center; margin: 22px 0; }
+    .btn-login { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #ffffff !important; padding: 14px 28px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14.5px; display: inline-block; box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45); }
+    .warn-box { background: rgba(245, 158, 11, 0.12); border-left: 3.5px solid #f59e0b; padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 12.5px; line-height: 1.55; color: #fde68a; margin-bottom: 18px; }
+    .steps-list { font-size: 12.8px; color: #cbd5e1; line-height: 1.6; padding-left: 18px; margin: 8px 0 0 0; }
+    .footer { background: #0b0f19; padding: 16px 24px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="inst-tag">Nalla Narasimha Reddy Integrated Campus &bull; Dept. of CSE-Data Science</div>
+      <div class="dept-title">Major Project Filing Portal — Team Lead Access</div>
+      <div class="badge-only">TEAM LEAD CREDENTIALS ONLY</div>
+    </div>
+    <div class="content">
+      <div class="greeting">Dear ${leadName},</div>
+      <div class="intro">
+        You are the registered <strong>Batch ${batchNum} (${section}) Team Lead</strong> for your Final Year Major Project. Use your dedicated <strong>Team Lead Login Page Link</strong> and credentials below to sign in, submit Major Project stage filings, or update your team's <strong>Publication Link &amp; mandatory SDG Mapping Document</strong>.
+      </div>
+
+      <div class="info-box">
+        <div><strong>Batch &amp; Section:</strong> Batch ${batchNum} (${section}) &bull; ${memberCount + 1} Team Students</div>
+        <div style="margin-top:4px;"><strong>Project Title:</strong> ${projectTitle}</div>
+        <div style="margin-top:4px;"><strong>Domain:</strong> ${domain} &bull; <strong>Guide:</strong> ${guide}</div>
+      </div>
+
+      <div class="cred-box">
+        <div class="cred-title">🔑 Your Exclusive Team Lead Login Credentials</div>
+        <div class="cred-row"><strong>Portal Role:</strong> Major Project Team Lead</div>
+        <div class="cred-row"><strong>Username (Roll No):</strong> <span class="cred-code">${leadRoll}</span></div>
+        <div class="cred-row"><strong>Default Password:</strong> <span class="cred-code">${leadRoll}</span></div>
+        <div class="cred-row" style="margin-top:10px; font-size:12.5px; color:#cbd5e1;">
+          <strong>Team Lead Login Link:</strong><br>
+          <a href="${loginUrl}" style="color:#38bdf8; word-break:break-all;">${loginUrl}</a>
+        </div>
+      </div>
+
+      <div class="btn-wrap">
+        <a href="${loginUrl}" class="btn-login">Sign In as Batch ${batchNum} Team Lead →</a>
+      </div>
+
+      <div class="warn-box">
+        <strong>⚠️ Confidential — Team Leads Only:</strong> This login page link and credentials are issued <strong>exclusively to the Batch Team Lead (${leadRoll})</strong>. Non-lead team members are blocked from signing in and should not use these credentials.
+      </div>
+
+      <div style="font-size:13px; font-weight:700; color:#e2e8f0;">Once signed in, you can:</div>
+      <ul class="steps-list">
+        <li>Submit Major Project stage filings (your Batch ${batchNum} team roster, guide, and title are pre-filled and locked).</li>
+        <li>Open <strong>Filing Vault</strong> to review your Batch's existing Major Project filings and attach missing <strong>Publication (Yes/No + URL)</strong> and mandatory <strong>SDG Document (.doc/.docx/.pdf)</strong> without changing previously submitted answers.</li>
+      </ul>
+
+      <div style="margin-top:14px; font-size:11.5px; color:#94a3b8;">
+        Alternate general Team Lead portal URL: <a href="${genericLeadLoginUrl}" style="color:#818cf8;">${genericLeadLoginUrl}</a>
+      </div>
+    </div>
+    <div class="footer">
+      <div>Dispatched by Department of CSE-Data Science &bull; NNRG Academic Filing Vault</div>
+      <div>&copy; Nalla Narasimha Reddy Integrated Campus. All rights reserved.</div>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  const text = [
+    `NNRG Dept. of CSE-Data Science — Major Project Filing Portal (TEAM LEAD ACCESS ONLY)`,
+    ``,
+    `Dear ${batchEntry.lead.name} (Batch ${batchEntry.batch} • ${batchEntry.section}),`,
+    ``,
+    `Exclusive Team Lead Login Credentials:`,
+    `  Portal Role: Major Project Team Lead`,
+    `  Username (Roll No): ${leadRoll}`,
+    `  Default Password:   ${leadRoll}`,
+    `  Team Lead Login URL: ${loginUrl}`,
+    ``,
+    `Project: ${batchEntry.title || 'Pending'} | Domain: ${batchEntry.domain || 'N/A'} | Guide: ${batchEntry.guide || 'N/A'}`,
+    ``,
+    `NOTE: Strictly for Batch Team Leads ONLY. Non-lead team members do not have login access.`
+  ].join('\n');
+
+  const mailOptions = {
+    from: fromAddress,
+    replyTo: config.replyTo || config.user || 'priyanka.p@cse.nnrg.edu.in',
+    to: cleanRecipient,
+    subject,
+    text,
+    html
+  };
+
+  try {
+    const info = await transportRes.transporter.sendMail(mailOptions);
+    const previewUrl = nodemailer.getTestMessageUrl ? nodemailer.getTestMessageUrl(info) : null;
+    const isSandbox = Boolean(transportRes.isSandbox || info.simulated);
+
+    logDispatch({
+      filingId: `BATCH-${batchEntry.batch}`,
+      batchNumber: String(batchEntry.batch),
+      rollNumber: leadRoll,
+      to: cleanRecipient,
+      subject,
+      category: 'TEAM_LEAD_CREDENTIALS',
+      messageId: info.messageId,
+      previewUrl: previewUrl || null,
+      status: info.simulated ? 'SIMULATED' : (isSandbox ? 'SANDBOX' : 'SENT')
+    });
+
+    return {
+      success: true,
+      batch: batchEntry.batch,
+      roll: leadRoll,
+      name: batchEntry.lead.name,
+      to: cleanRecipient,
+      loginUrl,
+      messageId: info.messageId,
+      previewUrl: previewUrl || null,
+      sandbox: isSandbox,
+      simulated: Boolean(info.simulated)
+    };
+  } catch (err) {
+    console.warn(`[EMAIL SERVICE] Team Lead credentials dispatch failed for Batch ${batchEntry.batch} (${cleanRecipient}):`, err.message);
+    logDispatch({
+      filingId: `BATCH-${batchEntry.batch}`,
+      batchNumber: String(batchEntry.batch),
+      rollNumber: leadRoll,
+      to: cleanRecipient,
+      subject,
+      category: 'TEAM_LEAD_CREDENTIALS',
+      status: 'FAILED',
+      error: err.message
+    });
+    return {
+      success: false,
+      batch: batchEntry.batch,
+      roll: leadRoll,
+      name: batchEntry.lead.name,
+      to: cleanRecipient,
+      error: err.message
+    };
+  }
+}
+
 // Get recent email dispatch log entries
 function getDispatches() {
   try {
@@ -945,6 +1164,7 @@ module.exports = {
   sendPasswordResetEmail,
   sendRegistrationApprovalEmail,
   sendRegistrationConfirmationEmail,
+  sendTeamLeadLoginCredentialsEmail,
   sendTestEmail,
   getDispatches,
   getCategoryDisplayName
