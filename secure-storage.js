@@ -71,6 +71,10 @@ function sanitizeFiling(filing) {
   if (cleaned.member3Name) cleaned.member3Name = sanitizeInput(cleaned.member3Name);
   if (cleaned.member3RollNumber) cleaned.member3RollNumber = sanitizeInput(cleaned.member3RollNumber);
   if (cleaned.teamMembers) cleaned.teamMembers = sanitizeInput(cleaned.teamMembers);
+  if (cleaned.publication) cleaned.publication = sanitizeInput(cleaned.publication);
+  if (cleaned.publicationLink) cleaned.publicationLink = sanitizeInput(cleaned.publicationLink);
+  if (cleaned.sdgFileName) cleaned.sdgFileName = sanitizeInput(cleaned.sdgFileName);
+  if (cleaned.sdgFileType) cleaned.sdgFileType = sanitizeInput(cleaned.sdgFileType);
   if (cleaned.isDeleted !== undefined) cleaned.isDeleted = Boolean(cleaned.isDeleted);
   if (cleaned.isdelete !== undefined) cleaned.isdelete = Boolean(cleaned.isdelete);
   if (cleaned.deletedAt) cleaned.deletedAt = sanitizeInput(cleaned.deletedAt);

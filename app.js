@@ -39,6 +39,11 @@ create table if not exists public.filings (
   "fileName" text,
   "fileSize" bigint,
   "fileType" text,
+  publication text,
+  "publicationLink" text,
+  "sdgFileName" text,
+  "sdgFileSize" bigint,
+  "sdgFileType" text,
   comments text,
   "reviewNotes" text,
   "submittedAt" text,
@@ -65,6 +70,11 @@ alter table public.filings add column if not exists "leadRollNumber" text;
 alter table public.filings add column if not exists "leadEmail" text;
 alter table public.filings add column if not exists "isDeleted" boolean default false;
 alter table public.filings add column if not exists isdelete boolean default false;
+alter table public.filings add column if not exists publication text;
+alter table public.filings add column if not exists "publicationLink" text;
+alter table public.filings add column if not exists "sdgFileName" text;
+alter table public.filings add column if not exists "sdgFileSize" bigint;
+alter table public.filings add column if not exists "sdgFileType" text;
 
 -- 2. Enable Row Level Security (RLS)
 alter table public.filings enable row level security;
@@ -702,6 +712,17 @@ async function saveAndSyncFiling(newSubmission) {
     newSubmission.fileType = state.pendingAttachment.type;
     await saveAttachmentToIDB(newSubmission.id, state.pendingAttachment);
     state.pendingAttachment = null;
+  }
+
+  // 2B. Store mandatory SDG Document attachment if attached
+  const sdgCatKey = newSubmission.category;
+  if (state.sdgPendingAttachments && state.sdgPendingAttachments[sdgCatKey]) {
+    const sdgAtt = state.sdgPendingAttachments[sdgCatKey];
+    newSubmission.sdgFileName = sdgAtt.name || newSubmission.sdgFileName || '';
+    newSubmission.sdgFileSize = sdgAtt.size || newSubmission.sdgFileSize || 0;
+    newSubmission.sdgFileType = sdgAtt.type || newSubmission.sdgFileType || 'application/octet-stream';
+    await saveAttachmentToIDB(`${newSubmission.id}__sdg`, sdgAtt);
+    delete state.sdgPendingAttachments[sdgCatKey];
   }
 
   // 3. Render updated view and storage metrics
@@ -2759,6 +2780,8 @@ let state = {
   activeTab: 'mini-portal',  // 'mini-portal' | 'major-portal' | 'alumni-portal' | 'employer-portal' | 'facilities-portal' | 'admin-portal' | 'exit-portal' | 'parents-portal' | 'dashboard' | 'vault'
   uploadedFile: null,
   pendingAttachment: null,
+  sdgPendingAttachments: {},
+  sdgUploadedFiles: {},
   isStandalone: false
 };
 
@@ -5058,6 +5081,12 @@ function buildVaultRow(item) {
         <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
       </button>
     `;
+  } else if (isLeadView && isFilingOwnedByLead(item) && !isItemDeleted) {
+    actionButtons += `
+      <button class="icon-btn lead-supp-action" onclick="openLeadSupplementalModal('${item.id}')" title="${item.publication && item.sdgFileName ? 'Update Publication & SDG Document' : 'Add Publication & Mandatory SDG Document'}" style="color: #c084fc;">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+    `;
   } else if (isAuthority) {
     if (item.status === 'pending') {
       actionButtons += `
@@ -5098,6 +5127,18 @@ function buildVaultRow(item) {
   }
 
   const fullFileName = item.fileName || (item.id + '_doc.pdf');
+  const isProjectCategory = item.category === 'mini' || item.category === 'major';
+  let pubSdgMetaHtml = '';
+  if (isProjectCategory && !isItemDeleted) {
+    if (item.publication || item.sdgFileName) {
+      const pubText = item.publication ? `📰 Pub: ${escapeHtml(item.publication)}` : '📰 Pub: Pending';
+      const sdgText = item.sdgFileName ? `🌱 SDG: ${escapeHtml(item.sdgFileName)}` : '⚠️ SDG: Pending';
+      const pendingCls = (!item.publication || !item.sdgFileName) ? ' is-pending' : '';
+      pubSdgMetaHtml = `<div class="vault-pub-sdg-meta${pendingCls}">${pubText} &bull; ${sdgText}</div>`;
+    } else if (isLeadView) {
+      pubSdgMetaHtml = `<div class="vault-pub-sdg-meta is-pending">⏳ Publication &amp; Mandatory SDG Pending</div>`;
+    }
+  }
 
   tr.innerHTML = `
     <td class="vault-cell-id">
@@ -5113,6 +5154,7 @@ function buildVaultRow(item) {
     <td class="vault-cell-title">
       <div class="vault-title-main">${escapeHtml(item.title)}</div>
       <div class="vault-filled-summary">${escapeHtml(filledSummary)}</div>
+      ${pubSdgMetaHtml}
     </td>
     <td class="vault-cell-category-filer">
       <div>${categoryBadge}</div>
@@ -5184,6 +5226,32 @@ function renderVault() {
 
   const activeFilingsList = scopedSourceFilings.filter(f => !f.isDeleted && !f.isdelete);
   const activeTotal = activeFilingsList.length;
+
+  const leadBannerEl = document.getElementById('lead-pending-updates-banner');
+  if (leadBannerEl) {
+    if (isLeadScope) {
+      const missingSupp = activeFilingsList.filter(f => !f.publication || !f.sdgFileName);
+      if (missingSupp.length > 0) {
+        const firstId = missingSupp[0].id;
+        leadBannerEl.style.display = 'flex';
+        leadBannerEl.innerHTML = `
+          <div class="lead-pending-banner-text">
+            <strong>📰 Action Needed for Batch ${escapeHtml(String(currentUser.batchNumber))}:</strong>
+            <span>${missingSupp.length} existing filing${missingSupp.length === 1 ? '' : 's'} need Publication (Yes/No) and mandatory SDG file (.doc/.docx/.pdf). Previously filled details remain unchanged.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openLeadSupplementalModal('${escapeHtml(firstId)}')">
+            <span>📝 Add Publication &amp; SDG</span>
+          </button>
+        `;
+      } else {
+        leadBannerEl.style.display = 'none';
+        leadBannerEl.innerHTML = '';
+      }
+    } else {
+      leadBannerEl.style.display = 'none';
+      leadBannerEl.innerHTML = '';
+    }
+  }
 
   try {
     renderVaultCategoryStrip(activeFilingsList, effectiveCategoryFilter);
@@ -5474,6 +5542,36 @@ async function openDetailModal(id) {
     fileEl.textContent = 'No file attached';
   }
 
+  // Populate Publication & Mandatory SDG Document in detail modal
+  const pubSdgBox = document.getElementById('det-pub-sdg-container');
+  const pubSdgList = document.getElementById('det-pub-sdg-list');
+  if (pubSdgBox && pubSdgList) {
+    const isProj = item.category === 'mini' || item.category === 'major';
+    if (isProj && (item.publication || item.publicationLink || item.sdgFileName)) {
+      pubSdgBox.style.display = 'block';
+      const pubParts = [];
+      if (item.publication) {
+        pubParts.push(`<div><strong>Publication:</strong> ${escapeHtml(item.publication)}</div>`);
+      }
+      if (item.publication === 'Yes' && item.publicationLink) {
+        const safeUrl = /^https?:\/\//i.test(item.publicationLink) ? item.publicationLink : `https://${item.publicationLink}`;
+        pubParts.push(`<div><strong>Publication Link:</strong> <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; word-break: break-all;">${escapeHtml(item.publicationLink)}</a></div>`);
+      }
+      if (item.sdgFileName) {
+        const sdgAtt = await getAttachmentFromIDB(`${item.id}__sdg`);
+        if (sdgAtt && sdgAtt.data) {
+          pubParts.push(`<div><strong>SDG Document:</strong> <a href="javascript:void(0)" onclick="downloadFilingSdgDoc('${escapeHtml(item.id)}')" style="color: #34d399; text-decoration: underline; font-weight: 600;">🌱 ${escapeHtml(item.sdgFileName)} (${formatBytes(sdgAtt.size || item.sdgFileSize || 0)}) — Download</a></div>`);
+        } else {
+          pubParts.push(`<div><strong>SDG Document:</strong> 🌱 ${escapeHtml(item.sdgFileName)}</div>`);
+        }
+      }
+      pubSdgList.innerHTML = pubParts.join('');
+    } else {
+      pubSdgBox.style.display = 'none';
+      pubSdgList.innerHTML = '';
+    }
+  }
+
   // Populate Domain Preferences in detail modal
   const domainsContainer = document.getElementById('det-domains-container');
   const domainsList = document.getElementById('det-domains-list');
@@ -5555,7 +5653,15 @@ async function openDetailModal(id) {
     sealedTimeEl.textContent = item.submittedAt ? `Sealed: ${item.submittedAt.split('T')[0]}` : `Sealed: ${item.date || 'Auto'}`;
   }
 
-  // Update Detail modal approval action buttons if present
+  // Update Detail modal approval & Team Lead supplemental action buttons
+  const leadSuppBtn = document.getElementById('detail-lead-supp-btn');
+  if (leadSuppBtn) {
+    const canEditSupp = isTeamLeadUser() && isFilingOwnedByLead(item) && !item.isDeleted && !item.isdelete;
+    leadSuppBtn.style.display = canEditSupp ? 'inline-flex' : 'none';
+    if (canEditSupp) {
+      leadSuppBtn.innerHTML = `<span>📰 ${item.publication && item.sdgFileName ? 'Update Publication &amp; SDG' : 'Add Publication &amp; SDG'}</span>`;
+    }
+  }
   const approveBtn = document.getElementById('detail-approve-btn');
   const rejectBtn = document.getElementById('detail-reject-btn');
   if (approveBtn && rejectBtn) {
@@ -6067,8 +6173,16 @@ function submitMiniProject(e) {
   }
 
   const leadEmail = (document.getElementById('mini-lead-email')?.value || '').trim();
+  const pubSdgData = validateAndReadPublicationAndSdg('mini', form);
+  if (!pubSdgData) {
+    form.dataset.submitting = 'false';
+    return;
+  }
+
   const newId = generateFilingId();
   const today = new Date().toISOString().split('T')[0];
+
+  const pubDetailsBlock = `\nPublication: ${pubSdgData.publication}${pubSdgData.publication === 'Yes' && pubSdgData.publicationLink ? ` | Publication Link: ${pubSdgData.publicationLink}` : ''}\nSDG Mapping Document: ${pubSdgData.sdgFileName}`;
 
   const newSubmission = {
     id: newId,
@@ -6096,10 +6210,13 @@ function submitMiniProject(e) {
     member3Name: m3Name,
     member3RollNumber: m3Id,
     teamMembers: teamMembersFormatted,
+    publication: pubSdgData.publication,
+    publicationLink: pubSdgData.publicationLink,
+    sdgFileName: pubSdgData.sdgFileName,
     date: today,
     status: 'pending',
     fileName: state.uploadedFile || 'mini_project_doc.zip',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Supervisor: ${guide} | Tech Stack: ${stack}${teamBreakdown}${domainDetails}\nAbstract: ${comments}`,
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Supervisor: ${guide} | Tech Stack: ${stack}${teamBreakdown}${domainDetails}${pubDetailsBlock}\nAbstract: ${comments}`,
     reviewNotes: ''
   };
 
@@ -6107,6 +6224,7 @@ function submitMiniProject(e) {
 
   form.reset();
   resetDomainDropdowns('mini');
+  resetPublicationAndSdgFields('mini');
   state.uploadedFile = null;
   const prog = document.getElementById('mini-progress-container');
   if (prog) prog.style.display = 'none';
@@ -6635,9 +6753,339 @@ function resetMajorProjectFormState() {
   setRadioSelectionAndCard('major-year', 'Year IV yr');
   setRadioSelectionAndCard('major-sem', 'Sem II');
   handleMajorStageChange();
+  resetPublicationAndSdgFields('major');
   if (typeof lockMajorBatchForLead === 'function') lockMajorBatchForLead();
 }
 window.resetMajorProjectFormState = resetMajorProjectFormState;
+
+// ==============================================================================
+// UNIFIED PUBLICATION RADIO & MANDATORY SDG UPLOAD HELPERS
+// ==============================================================================
+function getSdgAllowedExtension(fileName) {
+  const ext = String(fileName || '').split('.').pop().toLowerCase();
+  return ext === 'pdf' || ext === 'doc' || ext === 'docx';
+}
+
+function togglePublicationLinkField(prefix, selectedValue) {
+  const inputs = document.querySelectorAll(`input[name="${prefix}-publication"]`);
+  let activeVal = selectedValue;
+  inputs.forEach(input => {
+    if (!activeVal && input.checked) activeVal = input.value;
+    const isMatch = activeVal ? input.value === activeVal : input.checked;
+    if (selectedValue) input.checked = isMatch;
+    const card = input.closest('.ay-radio-card');
+    if (card) card.classList.toggle('checked', input.checked);
+  });
+
+  const groupEl = document.getElementById(`${prefix}-pub-link-group`);
+  const inputEl = document.getElementById(`${prefix}-pub-link`);
+  if (!groupEl || !inputEl) return;
+
+  if (activeVal === 'Yes') {
+    groupEl.style.display = 'block';
+    inputEl.required = true;
+  } else {
+    groupEl.style.display = 'none';
+    inputEl.required = false;
+    inputEl.value = '';
+  }
+}
+
+function copyPublicationLink(inputId) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  const val = (el.value || '').trim();
+  if (!val) {
+    showLiveToast('Nothing to Copy', 'Enter or paste a publication link first.', 'ℹ️');
+    el.focus();
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val).then(() => {
+      showLiveToast('Link Copied', 'Publication link copied to clipboard.', '📋');
+    }).catch(() => {});
+  } else {
+    el.select();
+    try { document.execCommand('copy'); } catch (_) {}
+    showLiveToast('Link Copied', 'Publication link copied to clipboard.', '📋');
+  }
+}
+
+function resetPublicationAndSdgFields(prefix) {
+  document.querySelectorAll(`input[name="${prefix}-publication"]`).forEach(input => {
+    input.checked = false;
+    const card = input.closest('.ay-radio-card');
+    if (card) card.classList.remove('checked');
+  });
+  togglePublicationLinkField(prefix, '');
+
+  const sdgInput = document.getElementById(`${prefix}-sdg-file-input`);
+  if (sdgInput) sdgInput.value = '';
+  const sdgProg = document.getElementById(`${prefix}-sdg-progress-container`);
+  if (sdgProg) sdgProg.style.display = 'none';
+  const sdgZone = document.getElementById(`${prefix}-sdg-upload-zone`);
+  if (sdgZone) sdgZone.classList.remove('upload-required-missing');
+  if (state.sdgUploadedFiles) delete state.sdgUploadedFiles[prefix];
+  if (state.sdgPendingAttachments) delete state.sdgPendingAttachments[prefix];
+}
+
+function handleSdgFileUpload(file, prefix) {
+  if (!file) return;
+  if (!getSdgAllowedExtension(file.name)) {
+    showLiveToast('Invalid SDG File', 'Please upload a .DOC, .DOCX, or .PDF file for SDG.', '⚠️');
+    alert('Invalid file type for SDG Document. Only .doc, .docx, or .pdf files are allowed.');
+    const inputEl = document.getElementById(`${prefix}-sdg-file-input`);
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
+  state.sdgUploadedFiles = state.sdgUploadedFiles || {};
+  state.sdgUploadedFiles[prefix] = file.name;
+  state.sdgPendingAttachments = state.sdgPendingAttachments || {};
+
+  const uploadZone = document.getElementById(`${prefix}-sdg-upload-zone`);
+  if (uploadZone) uploadZone.classList.remove('upload-required-missing');
+
+  if (typeof FileReader !== 'undefined') {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      state.sdgPendingAttachments[prefix] = {
+        name: file.name,
+        size: file.size || 0,
+        type: file.type || 'application/octet-stream',
+        data: ev.target.result,
+        savedAt: new Date().toISOString()
+      };
+    };
+    reader.readAsDataURL(file);
+  } else {
+    state.sdgPendingAttachments[prefix] = {
+      name: file.name,
+      size: file.size || 0,
+      type: file.type || 'application/octet-stream',
+      data: '',
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  const progContainer = document.getElementById(`${prefix}-sdg-progress-container`);
+  const progName = document.getElementById(`${prefix}-sdg-progress-filename`);
+  const progFill = document.getElementById(`${prefix}-sdg-progress-fill`);
+  if (progContainer && progName && progFill) {
+    progContainer.style.display = 'block';
+    progName.innerHTML = `✅ <strong>${escapeHtml(file.name)}</strong> SDG file ready (${(file.size / 1024).toFixed(1)} KB)`;
+    progFill.style.width = '100%';
+    progFill.style.background = 'var(--color-approved)';
+  }
+}
+
+function validateAndReadPublicationAndSdg(prefix, formEl, allowExistingSdgName = '') {
+  const selectedRadio = document.querySelector(`input[name="${prefix}-publication"]:checked`);
+  const publication = selectedRadio ? selectedRadio.value : '';
+  if (publication !== 'Yes' && publication !== 'No') {
+    showLiveToast('Publication Required', 'Please select Yes or No for Publication before submitting.', '📰');
+    const firstRadio = document.querySelector(`input[name="${prefix}-publication"]`);
+    if (firstRadio) {
+      firstRadio.focus();
+      firstRadio.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return null;
+  }
+
+  const pubLinkEl = document.getElementById(`${prefix}-pub-link`);
+  const publicationLink = publication === 'Yes' ? (pubLinkEl?.value || '').trim() : '';
+  if (publication === 'Yes' && !publicationLink) {
+    showLiveToast('Publication Link Required', 'Please paste or enter your Publication Link.', '🔗');
+    if (pubLinkEl) {
+      pubLinkEl.focus();
+      pubLinkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return null;
+  }
+
+  const sdgInput = document.getElementById(`${prefix}-sdg-file-input`);
+  const sdgFileName = (state.sdgUploadedFiles && state.sdgUploadedFiles[prefix])
+    || (sdgInput && sdgInput.files && sdgInput.files[0] ? sdgInput.files[0].name : '')
+    || allowExistingSdgName;
+
+  if (!sdgFileName) {
+    const uploadZone = document.getElementById(`${prefix}-sdg-upload-zone`);
+    if (uploadZone) {
+      uploadZone.classList.add('upload-required-missing');
+      uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    showLiveToast('SDG File Mandatory', 'Please upload the mandatory SDG Document (.doc, .docx, or .pdf).', '🌱');
+    alert('SDG Document (.doc, .docx, or .pdf) is mandatory before submitting.');
+    return null;
+  }
+
+  if (!getSdgAllowedExtension(sdgFileName)) {
+    showLiveToast('Invalid SDG File', 'SDG Document must be a .doc, .docx, or .pdf file.', '⚠️');
+    return null;
+  }
+
+  return { publication, publicationLink, sdgFileName };
+}
+
+function setupSdgDropzone(prefix) {
+  const uploadZone = document.getElementById(`${prefix}-sdg-upload-zone`);
+  const fileInput = document.getElementById(`${prefix}-sdg-file-input`);
+  if (!uploadZone || !fileInput) return;
+
+  uploadZone.addEventListener('click', () => {
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleSdgFileUpload(e.target.files[0], prefix);
+    }
+  });
+  uploadZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadZone.classList.add('dragover');
+  });
+  uploadZone.addEventListener('dragleave', () => {
+    uploadZone.classList.remove('dragover');
+  });
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleSdgFileUpload(e.dataTransfer.files[0], prefix);
+    }
+  });
+}
+
+let activeLeadSupplementalId = null;
+
+function openLeadSupplementalModal(id) {
+  if (!isTeamLeadUser()) {
+    showLiveToast('Team Lead Only', 'Only the batch Team Lead can update Publication & SDG details here.', '🔒');
+    return;
+  }
+  const item = (state.filings || []).find(f => f && f.id === id);
+  if (!item || !isFilingOwnedByLead(item)) {
+    showLiveToast('Access Denied', 'You can only update your own batch Major Project filings.', '🔒');
+    return;
+  }
+
+  activeLeadSupplementalId = item.id;
+  resetPublicationAndSdgFields('lead-supp');
+
+  const summaryEl = document.getElementById('lead-supp-filing-summary');
+  if (summaryEl) {
+    summaryEl.textContent = `${item.id} • Batch ${currentUser.batchNumber} — ${item.title || 'Major Project'} (${item.subcategory || ''})`;
+  }
+
+  if (item.publication === 'Yes' || item.publication === 'No') {
+    togglePublicationLinkField('lead-supp', item.publication);
+    const pubLinkEl = document.getElementById('lead-supp-pub-link');
+    if (pubLinkEl && item.publication === 'Yes' && item.publicationLink) {
+      pubLinkEl.value = item.publicationLink;
+    }
+  }
+
+  if (item.sdgFileName) {
+    const progContainer = document.getElementById('lead-supp-sdg-progress-container');
+    const progName = document.getElementById('lead-supp-sdg-progress-filename');
+    const progFill = document.getElementById('lead-supp-sdg-progress-fill');
+    if (progContainer && progName && progFill) {
+      progContainer.style.display = 'block';
+      progName.innerHTML = `✅ Existing SDG file: <strong>${escapeHtml(item.sdgFileName)}</strong> (re-upload to replace)`;
+      progFill.style.width = '100%';
+      progFill.style.background = 'var(--color-approved)';
+    }
+  }
+
+  const overlay = document.getElementById('lead-supplemental-modal');
+  if (overlay) overlay.classList.add('active');
+}
+
+function openLeadSupplementalFromDetail() {
+  if (!activeModalItem) return;
+  const targetId = activeModalItem.id;
+  closeDetailModal();
+  openLeadSupplementalModal(targetId);
+}
+
+function closeLeadSupplementalModal() {
+  const overlay = document.getElementById('lead-supplemental-modal');
+  if (overlay) overlay.classList.remove('active');
+  activeLeadSupplementalId = null;
+}
+
+async function submitLeadSupplementalUpdate(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (!activeLeadSupplementalId || !isTeamLeadUser()) return;
+
+  const index = (state.filings || []).findIndex(f => f && f.id === activeLeadSupplementalId);
+  if (index === -1) return;
+  const existingItem = state.filings[index];
+  if (!isFilingOwnedByLead(existingItem)) {
+    showLiveToast('Access Denied', 'You can only update your own batch Major Project filings.', '🔒');
+    return;
+  }
+
+  const formEl = document.getElementById('lead-supplemental-form');
+  const parsed = validateAndReadPublicationAndSdg('lead-supp', formEl, existingItem.sdgFileName || '');
+  if (!parsed) return;
+
+  const pendingSdg = state.sdgPendingAttachments ? state.sdgPendingAttachments['lead-supp'] : null;
+  const sdgFileSize = pendingSdg ? pendingSdg.size : (existingItem.sdgFileSize || 0);
+  const sdgFileType = pendingSdg ? pendingSdg.type : (existingItem.sdgFileType || 'application/octet-stream');
+
+  if (pendingSdg) {
+    await saveAttachmentToIDB(`${existingItem.id}__sdg`, pendingSdg);
+    delete state.sdgPendingAttachments['lead-supp'];
+  }
+
+  const patch = {
+    publication: parsed.publication,
+    publicationLink: parsed.publicationLink,
+    sdgFileName: parsed.sdgFileName,
+    sdgFileSize,
+    sdgFileType
+  };
+
+  // Preserve all existing fields strictly unchanged; add only Publication & SDG fields
+  state.filings[index] = { ...existingItem, ...patch };
+  await persistAllFilings(state.filings);
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('filings').update(patch).eq('id', existingItem.id);
+    } catch (err) {
+      console.warn('Supabase Team Lead supplemental update warning:', err);
+    }
+  }
+
+  fetch(getApiUrl(`/api/filings/${encodeURIComponent(existingItem.id)}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  }).catch(err => console.warn('Backend supplemental update warning:', err));
+
+  closeLeadSupplementalModal();
+  renderVault();
+  updateStorageUI();
+  showLiveToast('Publication & SDG Saved', `Updated ${existingItem.id} for Batch ${currentUser.batchNumber}.`, '🌱');
+}
+
+async function downloadFilingSdgDoc(id) {
+  const item = (state.filings || []).find(f => f && f.id === id);
+  const att = await getAttachmentFromIDB(`${id}__sdg`);
+  if (att && att.data) {
+    const a = document.createElement('a');
+    a.href = att.data;
+    a.download = att.name || (item && item.sdgFileName) || `${id}_sdg.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showLiveToast('SDG File Downloaded', `Downloaded ${a.download}`, '🌱');
+    return;
+  }
+  showLiveToast('SDG Metadata Recorded', `SDG file "${(item && item.sdgFileName) || 'SDG Document'}" was uploaded locally on submit.`, 'ℹ️');
+}
 
 function submitMajorProject(e) {
   if (e) {
@@ -6682,6 +7130,9 @@ function submitMajorProject(e) {
     document.getElementById('major-batch-select')?.focus();
     return;
   }
+
+  const pubSdgData = validateAndReadPublicationAndSdg('major', form);
+  if (!pubSdgData) return;
 
   form.dataset.submitting = 'true';
 
@@ -6734,6 +7185,8 @@ function submitMajorProject(e) {
   const newId = generateFilingId();
   const today = new Date().toISOString().split('T')[0];
 
+  const pubDetailsBlock = `\nPublication: ${pubSdgData.publication}${pubSdgData.publication === 'Yes' && pubSdgData.publicationLink ? ` | Publication Link: ${pubSdgData.publicationLink}` : ''}\nSDG Mapping Document: ${pubSdgData.sdgFileName}`;
+
   const newSubmission = {
     id: newId,
     title: title,
@@ -6760,10 +7213,13 @@ function submitMajorProject(e) {
     member3Name: m3Name,
     member3RollNumber: m3Id,
     teamMembers: teamMembersFormatted,
+    publication: pubSdgData.publication,
+    publicationLink: pubSdgData.publicationLink,
+    sdgFileName: pubSdgData.sdgFileName,
     date: today,
     status: 'pending',
     fileName: uploadedMajorName || 'major_project_filing.pdf',
-    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Section: ${section} | Stage: ${subcategory} | Supervisor: ${guide}${domain ? ` | Domain: ${domain}` : ''}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}\nNotes / Description: ${comments}`,
+    comments: `Academic Year: ${academicYear} | Year: ${year} | Semester: ${semester} | Section: ${section} | Stage: ${subcategory} | Supervisor: ${guide}${domain ? ` | Domain: ${domain}` : ''}${group ? ` | Group: ${group}` : ''}${stageDetailsBlock}${teamBreakdown}${pubDetailsBlock}\nNotes / Description: ${comments}`,
     reviewNotes: ''
   };
 
@@ -8666,6 +9122,9 @@ function setupEventListeners() {
   setupDropzone('guest-lecture');
   setupDropzone('workshop');
   setupDropzone('fdp');
+  setupSdgDropzone('mini');
+  setupSdgDropzone('major');
+  setupSdgDropzone('lead-supp');
 }
 
 function setupDropzone(category) {
@@ -8836,7 +9295,17 @@ async function downloadFilingAsPDF(id) {
     doc.setFontSize(8);
     doc.setTextColor(51, 65, 85);
     const comments = formatFilingComments(item);
-    const lines = doc.splitTextToSize(comments, 172);
+    const extraPubLines = [];
+    if (item.publication) {
+      extraPubLines.push(`Publication: ${item.publication}${item.publication === 'Yes' && item.publicationLink ? ` (${item.publicationLink})` : ''}`);
+    }
+    if (item.sdgFileName) {
+      extraPubLines.push(`SDG Document: ${item.sdgFileName}`);
+    }
+    const pdfComments = extraPubLines.length > 0 && !comments.includes('SDG Mapping Document:')
+      ? `${extraPubLines.join('\n')}\n\n${comments}`
+      : comments;
+    const lines = doc.splitTextToSize(pdfComments, 172);
     doc.text(lines.slice(0, 40), 18, 103);
 
     // Coordinator Review / Feedback Box
@@ -8937,6 +9406,14 @@ window.submitParentsFeedback = submitParentsFeedback;
 window.submitWorkshopFeedback = submitWorkshopFeedback;
 window.submitFDPFeedback = submitFDPFeedback;
 window.clearVaultFilters = clearVaultFilters;
+window.togglePublicationLinkField = togglePublicationLinkField;
+window.copyPublicationLink = copyPublicationLink;
+window.resetPublicationAndSdgFields = resetPublicationAndSdgFields;
+window.openLeadSupplementalModal = openLeadSupplementalModal;
+window.openLeadSupplementalFromDetail = openLeadSupplementalFromDetail;
+window.closeLeadSupplementalModal = closeLeadSupplementalModal;
+window.submitLeadSupplementalUpdate = submitLeadSupplementalUpdate;
+window.downloadFilingSdgDoc = downloadFilingSdgDoc;
 
 // Domain Preferences APIs
 window.handleDomainSelectionChange = handleDomainSelectionChange;

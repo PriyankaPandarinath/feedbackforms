@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=6.1.0">
+  <link rel="stylesheet" href="style.css?v=6.2.0">
 </head>
 <body>
 
@@ -1725,13 +1725,43 @@
               </div>
             </div>
 
+            <!-- Publication (Yes / No) + Conditional Publication Link -->
+            <div class="form-group-full pub-sdg-card" style="margin-bottom: 20px;">
+              <div class="ay-radio-container">
+                <div class="ay-radio-header">
+                  <div class="ay-radio-title">
+                    <span>📰 Publication</span>
+                    <span class="ay-badge-sub">— Has this Mini Project been published?</span>
+                  </div>
+                  <span class="ay-radio-hint">Required (Yes / No) <span style="color:#ef4444;">*</span></span>
+                </div>
+                <div class="ay-radio-options" style="grid-template-columns: repeat(2, 1fr);">
+                  <label class="ay-radio-card">
+                    <input type="radio" name="mini-publication" value="Yes" required onchange="togglePublicationLinkField('mini', 'Yes')" />
+                    <span class="ay-radio-label">Yes — Published</span>
+                  </label>
+                  <label class="ay-radio-card">
+                    <input type="radio" name="mini-publication" value="No" onchange="togglePublicationLinkField('mini', 'No')" />
+                    <span class="ay-radio-label">No</span>
+                  </label>
+                </div>
+              </div>
+              <div class="pub-link-group" id="mini-pub-link-group" style="display: none; margin-top: 12px;">
+                <label class="form-label" for="mini-pub-link">Publication Link (Copy / Paste URL) <span style="color:#ef4444;">*</span></label>
+                <div class="pub-link-input-wrap">
+                  <input type="text" class="form-input" id="mini-pub-link" placeholder="Paste or copy publication link (e.g. https://ieeexplore.ieee.org/...)" />
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyPublicationLink('mini-pub-link')" title="Copy Publication Link">📋 Copy</button>
+                </div>
+              </div>
+            </div>
+
             <div class="form-group-full" style="margin-bottom: 24px;">
               <label class="form-label" for="mini-comments">Project Abstract / Submitter Notes</label>
               <textarea class="form-textarea" id="mini-comments" placeholder="Describe the objectives and scope..." required></textarea>
             </div>
 
             <!-- Upload File Widget -->
-            <div class="form-group-full">
+            <div class="form-group-full" style="margin-bottom: 20px;">
               <label class="form-label">Attach File Signature (PDF/ZIP)</label>
               <div class="upload-zone" id="mini-upload-zone">
                 <span class="upload-icon">
@@ -1753,8 +1783,33 @@
               </div>
             </div>
 
+            <!-- Mandatory SDG Document Upload -->
+            <div class="form-group-full" style="margin-bottom: 22px;">
+              <label class="form-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span>🌱 SDG Mapping Document (DOC / DOCX / PDF) <span style="color:#ef4444;">*</span></span>
+                <span class="major-file-req-badge is-required">* Mandatory SDG Upload</span>
+              </label>
+              <div class="upload-zone upload-required-active" id="mini-sdg-upload-zone">
+                <span class="upload-icon">
+                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </span>
+                <div class="upload-text"><strong>Click to upload SDG file</strong> or drag and drop</div>
+                <div class="upload-subtext">Mandatory: .DOC, .DOCX, or .PDF file documenting Sustainable Development Goals mapping</div>
+                <input type="file" id="mini-sdg-file-input" style="display: none;" accept=".pdf,.doc,.docx" />
+              </div>
+              <div class="file-upload-progress" id="mini-sdg-progress-container">
+                <div class="file-info-header">
+                  <span id="mini-sdg-progress-filename">sdg_document.pdf</span>
+                  <span>SDG File</span>
+                </div>
+                <div class="progress-bar-container">
+                  <div class="progress-bar-fill" id="mini-sdg-progress-fill"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="btn-row">
-              <button type="reset" class="btn btn-secondary" onclick="resetDomainDropdowns('mini')">Reset Fields</button>
+              <button type="reset" class="btn btn-secondary" onclick="resetDomainDropdowns('mini'); setTimeout(function(){ if (window.resetPublicationAndSdgFields) resetPublicationAndSdgFields('mini'); }, 20);">Reset Fields</button>
               <button type="submit" class="btn btn-primary" style="background: var(--color-mini); border-color: var(--color-mini);">
                 <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 Submit Mini Project Filing
@@ -1959,13 +2014,43 @@
               <div id="major-stage-fields" class="form-grid" style="margin-bottom: 0;"></div>
             </div>
 
+            <!-- Publication (Yes / No) + Conditional Publication Link -->
+            <div class="form-group-full pub-sdg-card" style="margin-bottom: 20px;">
+              <div class="ay-radio-container">
+                <div class="ay-radio-header">
+                  <div class="ay-radio-title">
+                    <span>📰 Publication</span>
+                    <span class="ay-badge-sub">— Has your team published a paper for this Major Project?</span>
+                  </div>
+                  <span class="ay-radio-hint">Required (Yes / No) <span style="color:#ef4444;">*</span></span>
+                </div>
+                <div class="ay-radio-options" style="grid-template-columns: repeat(2, 1fr);">
+                  <label class="ay-radio-card">
+                    <input type="radio" name="major-publication" value="Yes" required onchange="togglePublicationLinkField('major', 'Yes')" />
+                    <span class="ay-radio-label">Yes — Published</span>
+                  </label>
+                  <label class="ay-radio-card">
+                    <input type="radio" name="major-publication" value="No" onchange="togglePublicationLinkField('major', 'No')" />
+                    <span class="ay-radio-label">No</span>
+                  </label>
+                </div>
+              </div>
+              <div class="pub-link-group" id="major-pub-link-group" style="display: none; margin-top: 12px;">
+                <label class="form-label" for="major-pub-link">Publication Link (Copy / Paste URL) <span style="color:#ef4444;">*</span></label>
+                <div class="pub-link-input-wrap">
+                  <input type="text" class="form-input" id="major-pub-link" placeholder="Paste or copy publication link (e.g. https://ieeexplore.ieee.org/...)" />
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyPublicationLink('major-pub-link')" title="Copy Publication Link">📋 Copy</button>
+                </div>
+              </div>
+            </div>
+
             <div class="form-group-full" style="margin-bottom: 24px;">
               <label class="form-label" id="major-comments-label" for="major-comments">Detailed Abstract / Work Description</label>
               <textarea class="form-textarea" id="major-comments" placeholder="Enter details of your literature survey, methodology, dataset, and implementation results..." required></textarea>
             </div>
 
             <!-- Upload File Widget -->
-            <div class="form-group-full">
+            <div class="form-group-full" style="margin-bottom: 20px;">
               <label class="form-label" id="major-file-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
                 <span>Attach Document / File (PDF/ZIP/DOCX)</span>
                 <span id="major-file-req-badge" class="major-file-req-badge is-optional">Optional</span>
@@ -1986,6 +2071,31 @@
                 </div>
                 <div class="progress-bar-container">
                   <div class="progress-bar-fill" id="major-progress-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mandatory SDG Document Upload -->
+            <div class="form-group-full" style="margin-bottom: 22px;">
+              <label class="form-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span>🌱 SDG Mapping Document (DOC / DOCX / PDF) <span style="color:#ef4444;">*</span></span>
+                <span class="major-file-req-badge is-required">* Mandatory SDG Upload</span>
+              </label>
+              <div class="upload-zone upload-required-active" id="major-sdg-upload-zone">
+                <span class="upload-icon">
+                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </span>
+                <div class="upload-text"><strong>Click to upload SDG file</strong> or drag and drop</div>
+                <div class="upload-subtext">Mandatory: .DOC, .DOCX, or .PDF file documenting Sustainable Development Goals mapping</div>
+                <input type="file" id="major-sdg-file-input" style="display: none;" accept=".pdf,.doc,.docx" />
+              </div>
+              <div class="file-upload-progress" id="major-sdg-progress-container">
+                <div class="file-info-header">
+                  <span id="major-sdg-progress-filename">sdg_document.pdf</span>
+                  <span>SDG File</span>
+                </div>
+                <div class="progress-bar-container">
+                  <div class="progress-bar-fill" id="major-sdg-progress-fill"></div>
                 </div>
               </div>
             </div>
@@ -6289,6 +6399,9 @@
           </div>
         </div>
 
+        <!-- Team Lead Supplemental Publication & SDG Update Banner -->
+        <div id="lead-pending-updates-banner" class="lead-pending-banner" style="display: none;"></div>
+
         <!-- Category Quick-Filter Pills Bar -->
         <div class="vault-category-strip" id="vault-category-strip" aria-label="Filter filings by Category"></div>
 
@@ -6484,6 +6597,12 @@
             <div class="detail-val" id="det-file" style="font-weight: 600;">📎 proposal_file.pdf</div>
           </div>
 
+          <!-- Publication & Mandatory SDG Document Details (Mini & Major Projects) -->
+          <div class="detail-item-full" id="det-pub-sdg-container" style="display: none; background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--border-radius-sm); padding: 12px 14px; margin-top: 4px;">
+            <div class="detail-label" style="color: #6ee7b7; font-weight: 700; margin-bottom: 8px;">📰 Publication &amp; 🌱 SDG Document</div>
+            <div id="det-pub-sdg-list" style="display: flex; flex-direction: column; gap: 6px; font-size: 0.86rem;"></div>
+          </div>
+
           <!-- Project Domain Preferences (if applicable) -->
           <div class="detail-item-full" id="det-domains-container" style="display: none; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: var(--border-radius-sm); padding: 12px 14px; margin-top: 4px;">
             <div class="detail-label" style="color: #a5b4fc; font-weight: 700; margin-bottom: 8px;">🎯 Selected Project Domains</div>
@@ -6541,6 +6660,9 @@
           </button>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
+          <button class="btn" type="button" id="detail-lead-supp-btn" onclick="openLeadSupplementalFromDetail()" style="display: none; background: linear-gradient(135deg, #8b5cf6, #6366f1); color: #ffffff; border-color: #8b5cf6; font-weight: 600;">
+            <span>📰 Add Publication &amp; SDG</span>
+          </button>
           <button class="btn" type="button" id="detail-approve-btn" onclick="openApprovalFromDetail(true)" style="background: #10b981; color: #ffffff; border-color: #10b981; font-weight: 600;">
             <span>✓ Approve Filing</span>
           </button>
@@ -6572,6 +6694,82 @@
         <button class="btn btn-secondary" onclick="closeReviewModal()">Cancel</button>
         <button class="btn btn-primary" id="submit-review-btn" onclick="submitReview()">Submit Review</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2B: TEAM LEAD PUBLICATION & SDG UPDATE DIALOG (Preserves existing filing fields) -->
+  <div class="modal-overlay" id="lead-supplemental-modal">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📰 Add Publication &amp; 🌱 SDG Document</h3>
+        <button class="modal-close" onclick="closeLeadSupplementalModal()">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="lead-supplemental-form" onsubmit="submitLeadSupplementalUpdate(event)">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="padding: 12px 14px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.84rem;">
+            <div style="font-weight: 700; color: #c4b5fd; margin-bottom: 4px;" id="lead-supp-filing-summary">Batch Major Project Filing</div>
+            <div style="color: var(--text-muted); font-size: 0.78rem;">Previously submitted details remain unchanged and locked. Add only your Publication status and mandatory SDG document below.</div>
+          </div>
+
+          <div class="ay-radio-container">
+            <div class="ay-radio-header">
+              <div class="ay-radio-title">
+                <span>📰 Publication</span>
+                <span class="ay-badge-sub">— Has your team published a paper?</span>
+              </div>
+              <span class="ay-radio-hint">Required <span style="color:#ef4444;">*</span></span>
+            </div>
+            <div class="ay-radio-options" style="grid-template-columns: repeat(2, 1fr);">
+              <label class="ay-radio-card">
+                <input type="radio" name="lead-supp-publication" value="Yes" required onchange="togglePublicationLinkField('lead-supp', 'Yes')" />
+                <span class="ay-radio-label">Yes — Published</span>
+              </label>
+              <label class="ay-radio-card">
+                <input type="radio" name="lead-supp-publication" value="No" onchange="togglePublicationLinkField('lead-supp', 'No')" />
+                <span class="ay-radio-label">No</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pub-link-group" id="lead-supp-pub-link-group" style="display: none;">
+            <label class="form-label" for="lead-supp-pub-link">Publication Link (Copy / Paste URL) <span style="color:#ef4444;">*</span></label>
+            <div class="pub-link-input-wrap">
+              <input type="text" class="form-input" id="lead-supp-pub-link" placeholder="Paste or copy publication URL" />
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyPublicationLink('lead-supp-pub-link')" title="Copy Publication Link">📋 Copy</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <span>🌱 SDG Mapping Document (DOC / DOCX / PDF) <span style="color:#ef4444;">*</span></span>
+              <span class="major-file-req-badge is-required">* Mandatory SDG Upload</span>
+            </label>
+            <div class="upload-zone upload-required-active" id="lead-supp-sdg-upload-zone">
+              <span class="upload-icon">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </span>
+              <div class="upload-text"><strong>Click to upload SDG file</strong> or drag and drop</div>
+              <div class="upload-subtext">Mandatory: .DOC, .DOCX, or .PDF file</div>
+              <input type="file" id="lead-supp-sdg-file-input" style="display: none;" accept=".pdf,.doc,.docx" />
+            </div>
+            <div class="file-upload-progress" id="lead-supp-sdg-progress-container">
+              <div class="file-info-header">
+                <span id="lead-supp-sdg-progress-filename">sdg_document.pdf</span>
+                <span>SDG File</span>
+              </div>
+              <div class="progress-bar-container">
+                <div class="progress-bar-fill" id="lead-supp-sdg-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeLeadSupplementalModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="lead-supp-submit-btn">Save Publication &amp; SDG</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -7276,7 +7474,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="major-batches.js?v=1.0.0"></script>
-  <script src="app.js?v=8.1.0"></script>
+  <script src="app.js?v=8.2.0"></script>
 
 </body>
 </html>
