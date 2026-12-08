@@ -13,15 +13,58 @@ create table if not exists public.filings (
   title text not null,
   category text not null,
   subcategory text,
+  email text,
+  "leadEmail" text,
+  "academicYear" text,
+  year text,
+  semester text,
+  section text,
+  "batchNumber" text,
+  domain text,
+  guide text,
+  "stageDetails" jsonb,
   "studentName" text,
   "studentId" text,
+  "leadName" text,
+  "leadRollNumber" text,
+  "member1Name" text,
+  "member1RollNumber" text,
+  "member2Name" text,
+  "member2RollNumber" text,
+  "member3Name" text,
+  "member3RollNumber" text,
+  "teamMembers" text,
   date text,
   status text default 'pending',
   "fileName" text,
+  "fileSize" bigint,
+  "fileType" text,
   comments text,
   "reviewNotes" text,
+  "submittedAt" text,
+  "isDeleted" boolean default false,
+  isdelete boolean default false,
+  "deletedAt" text,
+  "integrityHash" text,
+  "securitySeal" text,
+  "sealedBy" text,
+  "lastAuditedAt" text,
+  "securityVersion" integer,
+  source text,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Ensure columns exist if table was created previously
+alter table public.filings add column if not exists "batchNumber" text;
+alter table public.filings add column if not exists section text;
+alter table public.filings add column if not exists domain text;
+alter table public.filings add column if not exists guide text;
+alter table public.filings add column if not exists "stageDetails" jsonb;
+alter table public.filings add column if not exists "leadName" text;
+alter table public.filings add column if not exists "leadRollNumber" text;
+alter table public.filings add column if not exists "leadEmail" text;
+alter table public.filings add column if not exists "isDeleted" boolean default false;
+alter table public.filings add column if not exists isdelete boolean default false;
 
 -- 2. Enable Row Level Security (RLS)
 alter table public.filings enable row level security;
@@ -107,10 +150,14 @@ async function initSupabaseClient() {
     const { data, error } = await supabaseClient.from('filings').select('id').limit(1);
     if (error) {
       console.warn('Supabase test select warning:', error.message);
-      if (error.code === '42P01') {
+      if (error.code === '42P01' || error.code === 'PGRST205') {
         updateCloudSyncUI('disconnected', `<strong>Table "filings" missing:</strong> Run the SQL setup script below in Supabase SQL Editor.`);
+        supabaseClient = null;
         return false;
       }
+      updateCloudSyncUI('disconnected', `<strong>Supabase Warning:</strong> ${error.message || 'Could not query table filings.'}`);
+      supabaseClient = null;
+      return false;
     }
 
     updateCloudSyncUI('connected');
@@ -173,17 +220,38 @@ function setupSupabaseRealtime() {
 async function fetchFilingsFromSupabase() {
   if (!supabaseClient) return false;
   try {
-    const { data, error } = await supabaseClient
-      .from('filings')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const allRows = [];
+    const pageSize = 1000;
+    let offset = 0;
+    let fetchError = null;
 
-    if (!error && Array.isArray(data)) {
-      if (data.length > 0) {
-        state.filings = data;
+    while (true) {
+      const { data, error } = await supabaseClient
+        .from('filings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+
+      if (error) {
+        fetchError = error;
+        break;
+      }
+      if (!Array.isArray(data) || data.length === 0) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+      offset += pageSize;
+    }
+
+    if (!fetchError) {
+      if (allRows.length > 0) {
+        const mergedMap = new Map();
+        (state.filings || []).forEach(f => { if (f && f.id) mergedMap.set(f.id, f); });
+        allRows.forEach(row => { if (row && row.id) mergedMap.set(row.id, { ...(mergedMap.get(row.id) || {}), ...row }); });
+        state.filings = Array.from(mergedMap.values());
       } else if (state.filings.length > 0) {
-        // Table is empty, seed with initial filings
-        await supabaseClient.from('filings').upsert(state.filings);
+        // Table is empty, seed with existing filings (strip smtpConfig before cloud upsert)
+        const cleanBatch = state.filings.map(({ smtpConfig, ...rest }) => rest);
+        await supabaseClient.from('filings').upsert(cleanBatch);
       }
       saveLocalFilings();
       renderDashboard();
@@ -244,8 +312,9 @@ async function saveAndTestSupabaseConfig() {
     const testClient = window.supabase.createClient(url, anonKey);
     const { data, error } = await testClient.from('filings').select('id').limit(1);
     
-    if (error && error.code === '42P01') {
+    if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
       alert('Connected to Supabase, but the "filings" table does not exist yet!\n\nPlease copy and run the SQL setup script below in your Supabase SQL Editor, then click Save & Connect again.');
+      return;
     }
 
     localStorage.setItem('supabase_config', JSON.stringify({ url, anonKey }));

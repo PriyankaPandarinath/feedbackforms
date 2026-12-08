@@ -167,22 +167,45 @@ app.use(express.static(process.cwd(), {
   }
 }));
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+let defaultSupabaseConfig = {};
+try {
+  defaultSupabaseConfig = require('./supabase-config');
+} catch (_) {}
 
-// API to GET all filings
+const SUPABASE_URL = process.env.SUPABASE_URL || defaultSupabaseConfig.url || '';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || defaultSupabaseConfig.anonKey || '';
+
+function buildSupabaseHeaders(extra = {}) {
+  const headers = { apikey: SUPABASE_KEY, ...extra };
+  if (SUPABASE_KEY && !SUPABASE_KEY.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+  }
+  return headers;
+}
+
+// API to GET all filings (paginated beyond PostgREST 1000-row default cap)
 app.get(['/api/filings', '/filings'], async (req, res) => {
   if (SUPABASE_URL && SUPABASE_KEY) {
     try {
-      const resp = await fetch(`${SUPABASE_URL}/rest/v1/filings?select=*&order=created_at.desc`, {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
-        }
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        return res.json(data);
+      const allRows = [];
+      let offset = 0;
+      const pageSize = 1000;
+      while (true) {
+        const resp = await fetch(`${SUPABASE_URL}/rest/v1/filings?select=*&order=created_at.desc`, {
+          headers: buildSupabaseHeaders({
+            'Range-Unit': 'items',
+            'Range': `${offset}-${offset + pageSize - 1}`
+          })
+        });
+        if (!resp.ok) break;
+        const page = await resp.json();
+        if (!Array.isArray(page) || page.length === 0) break;
+        allRows.push(...page);
+        if (page.length < pageSize) break;
+        offset += pageSize;
+      }
+      if (allRows.length > 0) {
+        return res.json(allRows);
       }
     } catch (e) {
       console.warn('Supabase GET failed, falling back:', e.message);
@@ -193,7 +216,9 @@ app.get(['/api/filings', '/filings'], async (req, res) => {
 
 // API to POST a new filing (sanitizes, seals with SHA-256, atomically stores & backups)
 app.post(['/api/filings', '/filings'], async (req, res) => {
-  let newFiling = secureStorage.sanitizeFiling(req.body);
+  const sanitized = secureStorage.sanitizeFiling(req.body);
+  const { smtpConfig: _ignoredSmtp, ...cleanFiling } = sanitized || {};
+  let newFiling = cleanFiling;
   if (!newFiling.id) {
     newFiling.id = `FIL-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
   }
@@ -205,12 +230,10 @@ app.post(['/api/filings', '/filings'], async (req, res) => {
     try {
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/filings`, {
         method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
+        headers: buildSupabaseHeaders({
           'Content-Type': 'application/json',
           'Prefer': 'return=representation'
-        },
+        }),
         body: JSON.stringify(newFiling)
       });
       if (resp.ok) {
@@ -307,12 +330,10 @@ app.put(['/api/filings/:id', '/filings/:id'], async (req, res) => {
     try {
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/filings?id=eq.${id}`, {
         method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
+        headers: buildSupabaseHeaders({
           'Content-Type': 'application/json',
           'Prefer': 'return=representation'
-        },
+        }),
         body: JSON.stringify(updates)
       });
       if (resp.ok) {
@@ -379,11 +400,7 @@ app.delete(['/api/filings/category/:category', '/filings/category/:category'], a
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/filings?category=eq.${encodeURIComponent(category)}`, {
         method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json'
-        },
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ isDeleted: true, isdelete: true, deletedAt: nowIso })
       });
     } catch (e) {
@@ -440,11 +457,7 @@ app.post(['/api/filings/category/:category/restore', '/filings/category/:categor
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/filings?category=eq.${encodeURIComponent(category)}`, {
         method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json'
-        },
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ isDeleted: false, isdelete: false })
       });
     } catch (e) {
@@ -492,11 +505,7 @@ app.delete(['/api/filings/:id', '/filings/:id'], async (req, res) => {
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/filings?id=eq.${id}`, {
         method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json'
-        },
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ isDeleted: true, isdelete: true, deletedAt: nowIso })
       });
     } catch (e) {
@@ -540,11 +549,7 @@ app.post(['/api/filings/:id/restore', '/filings/:id/restore'], async (req, res) 
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/filings?id=eq.${id}`, {
         method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json'
-        },
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ isDeleted: false, isdelete: false })
       });
     } catch (e) {

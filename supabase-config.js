@@ -1,10 +1,15 @@
 // Supabase Cloud Configuration
-// Enter your Supabase Project URL and Anon/Public Key below to enable
-// real-time cloud data synchronization across all devices and users.
-// You can also enter and update these credentials directly inside the
-// "Cloud Sync" settings dialog in the application header.
+// UMD module shared cleanly across browser and server fallback
 
-window.SUPABASE_CONFIG = {
-  url: '',      // e.g., 'https://xxxxxxxxxxxx.supabase.co'
-  anonKey: ''   // e.g., 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
-};
+(function (root) {
+  const SUPABASE_CONFIG = {
+    url: 'https://kqszrzdhcxdatmaxnamv.supabase.co',
+    anonKey: 'sb_publishable_vi7weYdZxPxegASPEdDsTQ_xusztZNl'
+  };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = SUPABASE_CONFIG;
+  }
+  if (root) {
+    root.SUPABASE_CONFIG = SUPABASE_CONFIG;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
