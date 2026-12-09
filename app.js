@@ -3209,7 +3209,9 @@ function initApp() {
 }
 
 // Background sync engine: performs storage and cloud sync without blocking UI or click events
+let lastBackgroundSyncAt = 0;
 async function syncDataInBackground() {
+  lastBackgroundSyncAt = Date.now();
   // A. In-app IndexedDB synchronization
   try {
     await openIndexedDB();
@@ -3930,8 +3932,11 @@ let adminPollingTimer = null;
 function startAdminPolling() {
   if (adminPollingTimer) return;
 
+  // Fallback polling only when Supabase Realtime is unavailable, every 60s (avoids exhausting origin bandwidth)
   adminPollingTimer = setInterval(async () => {
     if (state.isStandalone || !currentUser || currentUser.role !== 'admin') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (supabaseClient && realtimeChannel) return;
 
     try {
       const res = await fetch(getApiUrl('/api/filings'));
@@ -3973,22 +3978,25 @@ function startAdminPolling() {
         refreshPendingUsersCount();
       }
     } catch (e) {}
-  }, 4000);
+  }, 60000);
 }
 
-// Instant synchronization whenever administrator returns to the app tab or unlocks phone
+// Throttled synchronization when administrator returns to the app tab (at most once every 2 minutes)
 if (typeof window !== 'undefined') {
-  window.addEventListener('focus', () => {
-    if (currentUser && currentUser.role === 'admin' && !state.isStandalone) {
+  const triggerThrottledAdminSync = () => {
+    if (!currentUser || currentUser.role !== 'admin' || state.isStandalone) return;
+    if (Date.now() - lastBackgroundSyncAt < 120000) return;
+    if (supabaseClient) {
+      lastBackgroundSyncAt = Date.now();
+      fetchFilingsFromSupabase();
+    } else {
       syncDataInBackground();
-      if (typeof refreshPendingUsersCount === 'function') refreshPendingUsersCount();
     }
-  });
+    if (typeof refreshPendingUsersCount === 'function') refreshPendingUsersCount();
+  };
+  window.addEventListener('focus', triggerThrottledAdminSync);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && currentUser && currentUser.role === 'admin' && !state.isStandalone) {
-      syncDataInBackground();
-      if (typeof refreshPendingUsersCount === 'function') refreshPendingUsersCount();
-    }
+    if (!document.hidden) triggerThrottledAdminSync();
   });
 }
 

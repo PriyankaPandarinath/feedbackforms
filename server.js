@@ -27,6 +27,14 @@ try {
   console.warn('Socket.io server initialization skipped or running serverless');
 }
 
+function resolveRuntimeFile(relPath) {
+  const p1 = path.join(__dirname, relPath);
+  if (fs.existsSync(p1)) return p1;
+  const p2 = path.join(process.cwd(), relPath);
+  if (fs.existsSync(p2)) return p2;
+  return p1;
+}
+
 const secureStorage = require('./secure-storage');
 const emailService = require('./email-service');
 const pngIconGen = require('./generate-png-icons');
@@ -151,21 +159,16 @@ app.get('/sw.js', (req, res) => {
   res.status(404).send('SW not found');
 });
 
-// Serve static assets with no-store for HTML/CSS/JS so updates appear immediately
-app.use(express.static(path.join(__dirname), {
-  setHeaders: (res, filePath) => {
-    if (/\.(html|css|js)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    }
+// Serve static assets with ETag revalidation & Edge CDN caching (cuts origin bandwidth)
+const staticCacheHeaders = (res, filePath) => {
+  if (/\.(png|jpg|jpeg|svg|ico|webp)$/i.test(filePath)) {
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+  } else if (/\.(html|css|js|webmanifest)$/i.test(filePath)) {
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
   }
-}));
-app.use(express.static(process.cwd(), {
-  setHeaders: (res, filePath) => {
-    if (/\.(html|css|js)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    }
-  }
-}));
+};
+app.use(express.static(path.join(__dirname), { setHeaders: staticCacheHeaders }));
+app.use(express.static(process.cwd(), { setHeaders: staticCacheHeaders }));
 
 let defaultSupabaseConfig = {};
 try {
@@ -753,7 +756,7 @@ app.get(['/api/email/dispatches'], (req, res) => {
 // =========================================================================
 // MAJOR PROJECT TEAM LEAD EMAIL DIRECTORY & CREDENTIAL DISPATCH (LEADS ONLY)
 // =========================================================================
-const LEAD_EMAILS_FILE = path.join(__dirname, 'data', 'lead_emails.json');
+const LEAD_EMAILS_FILE = resolveRuntimeFile(path.join('data', 'lead_emails.json'));
 let inMemoryLeadEmails = null;
 
 function isValidEmailStr(val) {
@@ -1072,7 +1075,7 @@ app.post(['/api/email/send-lead-credentials'], async (req, res) => {
 });
 
 // Administrator Profile API
-const PROFILE_FILE = path.join(__dirname, 'admin_profile.json');
+const PROFILE_FILE = resolveRuntimeFile('admin_profile.json');
 let adminProfile = {
   id: 'ADM-001',
   username: 'admin',
@@ -1890,9 +1893,11 @@ app.get(['/style.css', '/app.js', '/logo.png', '/:file(*\\.(css|js|png|jpg|jpeg|
   ];
   for (const p of possiblePaths) {
     if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+      if (/\.(png|jpg|jpeg|svg|ico|webp)$/i.test(p)) {
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
       return res.sendFile(p);
     }
   }
@@ -1907,9 +1912,7 @@ app.get('*', (req, res) => {
   ];
   for (const p of possibleIndexPaths) {
     if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       return res.sendFile(p);
     }
   }

@@ -9,8 +9,15 @@ const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
 
-const CONFIG_FILE = path.join(__dirname, 'data', 'smtp_config.json');
-const DISPATCHES_FILE = path.join(__dirname, 'data', 'email_dispatches.json');
+function resolveEmailFile(rel) {
+  const local = path.join(__dirname, rel);
+  if (fs.existsSync(local)) return local;
+  const cwdPath = path.join(process.cwd(), rel);
+  if (fs.existsSync(cwdPath)) return cwdPath;
+  return local;
+}
+const CONFIG_FILE = resolveEmailFile(path.join('data', 'smtp_config.json'));
+const DISPATCHES_FILE = resolveEmailFile(path.join('data', 'email_dispatches.json'));
 
 // Default initial configuration
 const DEFAULT_CONFIG = {

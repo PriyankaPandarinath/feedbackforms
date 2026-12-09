@@ -2,9 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Storage file paths
-const DB_FILE = path.join(__dirname, 'database.json');
-const DATA_DIR = path.join(__dirname, 'data');
+// Storage file paths (supports both local dev __dirname and serverless bundled process.cwd())
+function resolveStorageRoot(rel) {
+  const local = path.join(__dirname, rel);
+  if (fs.existsSync(local)) return local;
+  const cwdPath = path.join(process.cwd(), rel);
+  if (fs.existsSync(cwdPath)) return cwdPath;
+  return local;
+}
+const DB_FILE = resolveStorageRoot('database.json');
+const DATA_DIR = resolveStorageRoot('data');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const AUDIT_LOG_FILE = path.join(DATA_DIR, 'audit_log.json');
 
