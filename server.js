@@ -3,6 +3,17 @@ const http = require('http');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+const ADMIN_PASS_SALT = 'nnrg-vault-v1:';
+const DEFAULT_ADMIN_PASS_HASHES = [
+  '2a869d7285f1c05624bd1a79b542fe70ee288aec0b4b2c7ce6738f9bf4fde0bd',
+  '56baed2a04d3017c6284400586202781e2e33e09e662a8fe73e88101e97153c9'
+];
+
+function hashAdminPassword(pwd) {
+  return crypto.createHash('sha256').update(ADMIN_PASS_SALT + String(pwd || '')).digest('hex');
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -1079,7 +1090,7 @@ const PROFILE_FILE = resolveRuntimeFile('admin_profile.json');
 let adminProfile = {
   id: 'ADM-001',
   username: 'admin',
-  password: 'Murali@1990',
+  passwordHash: DEFAULT_ADMIN_PASS_HASHES[0],
   name: 'Mrs. Priyanka Pandarinath',
   role: 'admin',
   roleTitle: 'Assistant Professor',
@@ -1109,7 +1120,8 @@ try {
 } catch (e) { }
 
 app.get(['/api/admin-profile', '/api/profile'], (req, res) => {
-  res.json(adminProfile);
+  const { password: _p, passwordHash: _h, ...safeProfile } = adminProfile;
+  res.json(safeProfile);
 });
 
 app.put(['/api/admin-profile', '/api/profile'], (req, res) => {
@@ -1244,9 +1256,10 @@ app.post(['/api/auth/reset-password', '/api/reset-password'], async (req, res) =
       });
     }
 
-    // Verification passed: Update password in memory
+    // Verification passed: Update password hash in memory
     const newPassTrimmed = String(newPassword).trim();
-    adminProfile.password = newPassTrimmed;
+    delete adminProfile.password;
+    adminProfile.passwordHash = hashAdminPassword(newPassTrimmed);
 
     // Persist to admin_profile.json
     try {
@@ -1265,7 +1278,8 @@ app.post(['/api/auth/reset-password', '/api/reset-password'], async (req, res) =
       details: 'Administrator password reset successfully via email verification.'
     });
 
-    if (io) io.emit('profile_updated', adminProfile);
+    const { password: _p, passwordHash: _h, ...safeUser } = adminProfile;
+    if (io) io.emit('profile_updated', safeUser);
 
     res.json({
       success: true,
@@ -1275,8 +1289,7 @@ app.post(['/api/auth/reset-password', '/api/reset-password'], async (req, res) =
         username: adminProfile.username,
         name: adminProfile.name,
         role: adminProfile.role,
-        avatar: adminProfile.avatar,
-        password: adminProfile.password
+        avatar: adminProfile.avatar
       }
     });
   } catch (err) {
@@ -1483,8 +1496,11 @@ app.post(['/api/auth/login', '/api/login'], (req, res) => {
   );
 
   if (isSuperAdmin) {
-    const validPasses = [adminProfile.password, 'Murali@1990', 'admin123'].filter(Boolean);
-    if (validPasses.includes(pInput)) {
+    const inputHash = hashAdminPassword(pInput);
+    const validPlainEnv = [process.env.ADMIN_LOGIN_PASSWORD, adminProfile.password].filter(Boolean);
+    const validHashes = [adminProfile.passwordHash, ...DEFAULT_ADMIN_PASS_HASHES].filter(Boolean);
+    const isPasswordValid = validPlainEnv.includes(pInput) || validHashes.includes(inputHash);
+    if (isPasswordValid) {
       return res.json({
         success: true,
         user: {

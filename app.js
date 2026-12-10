@@ -1943,7 +1943,6 @@ const SYSTEM_USERS = [
   {
     id: 'ADM-001',
     username: 'admin',
-    password: 'Murali@1990',
     role: 'admin',
     name: 'Mrs. Priyanka Pandarinath',
     roleTitle: 'Super Administrator & Assistant Professor',
@@ -2240,16 +2239,7 @@ async function handleLoginSubmit(e) {
     cleanUser === 'priyanka.p@cse.nnrg.edu.in'
   );
 
-  // 1. Direct SuperAdmin Verification (fast path)
-  if (isSuperAdminCandidate) {
-    const validPasswords = [adminUser.password, 'Murali@1990', 'admin123'].filter(Boolean);
-    if (validPasswords.includes(pwdInput)) {
-      performLogin(adminUser);
-      return;
-    }
-  }
-
-  // 2. Query Server for Super Admin OR Major Project Team Lead Credentials
+  // Query Server for Super Admin OR Major Project Team Lead Credentials
   const spinner = document.getElementById('login-spinner');
   const btnText = document.getElementById('login-btn-text');
   const btn = document.getElementById('login-submit-btn');
@@ -2746,7 +2736,6 @@ function resetAdminProfileDefaults() {
   const defaults = {
     id: 'ADM-001',
     username: 'admin',
-    password: 'admin123',
     name: 'Mrs. Priyanka Pandarinath',
     roleTitle: 'Assistant Professor',
     department: 'Department of CSE-Data Science',

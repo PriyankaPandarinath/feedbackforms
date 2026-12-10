@@ -7,7 +7,6 @@ const PROFILE_FILE = path.join(__dirname, '..', 'admin_profile.json');
 const DEFAULT_PROFILE = {
   id: 'ADM-001',
   username: 'admin',
-  password: 'Murali@1990',
   name: 'Mrs. Priyanka Pandarinath',
   role: 'admin',
   roleTitle: 'Super Administrator & Assistant Professor',
@@ -50,7 +49,8 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'GET') {
-    return res.status(200).json(memoryProfile);
+    const { password: _p, passwordHash: _h, ...safeProfile } = memoryProfile;
+    return res.status(200).json(safeProfile);
   }
 
   if (req.method === 'POST' || req.method === 'PUT') {
@@ -59,7 +59,8 @@ module.exports = async (req, res) => {
     try {
       secureStorage.atomicWriteJson(PROFILE_FILE, memoryProfile);
     } catch (e) { }
-    return res.status(200).json(memoryProfile);
+    const { password: _p, passwordHash: _h, ...safeProfile } = memoryProfile;
+    return res.status(200).json(safeProfile);
   }
 
   return res.status(405).json({ error: 'Method not allowed' });

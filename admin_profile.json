@@ -1,7 +1,7 @@
 {
   "id": "ADM-001",
   "username": "admin",
-  "password": "Murali@1990",
+  "passwordHash": "2a869d7285f1c05624bd1a79b542fe70ee288aec0b4b2c7ce6738f9bf4fde0bd",
   "name": "Mrs. Priyanka Pandarinath",
   "role": "admin",
   "roleTitle": "Super Administrator & Assistant Professor",
