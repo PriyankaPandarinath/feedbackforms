@@ -177,7 +177,7 @@ async function createSandboxTransporter() {
 }
 
 // Build or reuse Nodemailer transporter for a given config
-async function buildTransporter(config, { allowSandboxFallback = false } = {}) {
+async function buildTransporter(config, { allowSandboxFallback = false, forceFresh = false } = {}) {
   const { provider, host, port, secure } = resolveSmtpSettings(config);
   const hasRealPass = hasValidSmtpPassword(config);
 
@@ -187,7 +187,7 @@ async function buildTransporter(config, { allowSandboxFallback = false } = {}) {
 
   if (host && config.user && hasRealPass) {
     const currentKey = `${provider}:${host}:${port}:${config.user}:${config.pass}:${secure}`;
-    if (cachedTransporter && cachedTransporterKey === currentKey) {
+    if (!forceFresh && cachedTransporter && cachedTransporterKey === currentKey) {
       return { transporter: cachedTransporter, isSandbox: false, resolved: { provider, host, port, secure } };
     }
     const transporter = nodemailer.createTransport({
@@ -575,9 +575,25 @@ async function sendTestEmail(testRecipient, overrideConfig) {
   };
 
   try {
-    const info = await transportRes.transporter.sendMail(mailOptions);
+    let activeRes = transportRes;
+    let info;
+    try {
+      info = await activeRes.transporter.sendMail(mailOptions);
+    } catch (firstErr) {
+      const msg = String(firstErr && firstErr.message || '');
+      if (/connection closed|econnreset|etimedout|epipe|socket|greeting never received/i.test(msg)) {
+        cachedTransporter = null;
+        cachedTransporterKey = '';
+        await new Promise(r => setTimeout(r, 350));
+        activeRes = await buildTransporter(config, { allowSandboxFallback: false, forceFresh: true });
+        if (!activeRes.transporter) throw firstErr;
+        info = await activeRes.transporter.sendMail(mailOptions);
+      } else {
+        throw firstErr;
+      }
+    }
     const previewUrl = nodemailer.getTestMessageUrl ? nodemailer.getTestMessageUrl(info) : null;
-    const isSandbox = Boolean(transportRes.isSandbox || info.simulated);
+    const isSandbox = Boolean(activeRes.isSandbox || info.simulated);
 
     logDispatch({
       filingId: 'SMTP-TEST',
@@ -1099,9 +1115,25 @@ async function sendTeamLeadLoginCredentialsEmail(batchEntry, recipientEmail, opt
   };
 
   try {
-    const info = await transportRes.transporter.sendMail(mailOptions);
+    let activeRes = transportRes;
+    let info;
+    try {
+      info = await activeRes.transporter.sendMail(mailOptions);
+    } catch (firstErr) {
+      const msg = String(firstErr && firstErr.message || '');
+      if (/connection closed|econnreset|etimedout|epipe|socket|greeting never received/i.test(msg)) {
+        cachedTransporter = null;
+        cachedTransporterKey = '';
+        await new Promise(r => setTimeout(r, 350));
+        activeRes = await buildTransporter(config, { allowSandboxFallback: allowSandbox, forceFresh: true });
+        if (!activeRes.transporter) throw firstErr;
+        info = await activeRes.transporter.sendMail(mailOptions);
+      } else {
+        throw firstErr;
+      }
+    }
     const previewUrl = nodemailer.getTestMessageUrl ? nodemailer.getTestMessageUrl(info) : null;
-    const isSandbox = Boolean(transportRes.isSandbox || info.simulated);
+    const isSandbox = Boolean(activeRes.isSandbox || info.simulated);
 
     logDispatch({
       filingId: `BATCH-${batchEntry.batch}`,

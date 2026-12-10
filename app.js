@@ -10402,6 +10402,7 @@ async function dispatchSelectedLeadEmails() {
   let failedCount = 0;
   let needsConfig = false;
   let lastError = '';
+  const failedBatches = [];
 
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
@@ -10412,7 +10413,7 @@ async function dispatchSelectedLeadEmails() {
       banner.innerHTML = `⏳ Sending ${i + 1} of ${targets.length}: <strong>Batch ${t.batch} — ${escapeHtml(t.leadName)}</strong> (${escapeHtml(t.email)})...`;
     }
 
-    try {
+    const sendOneLead = async () => {
       const { data } = await fetchApiJson('/api/email/send-lead-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -10423,13 +10424,26 @@ async function dispatchSelectedLeadEmails() {
           smtpConfig
         })
       });
+      return data;
+    };
 
-      const r = data && Array.isArray(data.results) ? data.results[0] : null;
+    try {
+      let data = await sendOneLead();
+      let r = data && Array.isArray(data.results) ? data.results[0] : null;
+
+      // Auto-retry once on transient SMTP connection close/timeout
+      if (r && r.status === 'FAILED' && /connection closed|econnreset|etimedout|timeout|socket/i.test(String(r.error || ''))) {
+        await new Promise(res => setTimeout(res, 500));
+        data = await sendOneLead();
+        r = data && Array.isArray(data.results) ? data.results[0] : null;
+      }
+
       if (r && (r.status === 'SENT' || r.status === 'SANDBOX' || r.status === 'SIMULATED')) {
         sentCount++;
         t.runtimeStatus = r.status;
       } else {
         failedCount++;
+        failedBatches.push(t.batch);
         t.runtimeStatus = 'FAILED';
         lastError = (r && r.error) || (data && data.error) || 'SMTP delivery failed';
         if (data && data.needsConfig) {
@@ -10439,9 +10453,16 @@ async function dispatchSelectedLeadEmails() {
       }
     } catch (err) {
       failedCount++;
+      failedBatches.push(t.batch);
       t.runtimeStatus = 'FAILED';
       lastError = err.message;
     }
+    renderLeadCredentialsDispatchTable();
+  }
+
+  // If any failed alongside successful dispatches, keep only failed batches checked for 1-click retry
+  if (failedBatches.length > 0 && sentCount > 0) {
+    leadDispatchSelectedBatches = new Set(failedBatches);
     renderLeadCredentialsDispatchTable();
   }
 
@@ -10466,7 +10487,8 @@ async function dispatchSelectedLeadEmails() {
       banner.style.background = 'rgba(239, 68, 68, 0.14)';
       banner.style.border = '1px solid rgba(239, 68, 68, 0.4)';
       banner.style.color = '#fca5a5';
-      banner.innerHTML = `Dispatched <strong>${sentCount}</strong> email(s); <strong>${failedCount}</strong> failed${lastError ? ` (${escapeHtml(lastError)})` : ''}.`;
+      const failedLabel = failedBatches.length ? ` (Batch ${failedBatches.join(', ')})` : '';
+      banner.innerHTML = `Dispatched <strong>${sentCount}</strong> email(s); <strong>${failedCount}</strong> failed${escapeHtml(failedLabel)}${lastError ? `: ${escapeHtml(lastError)}` : ''}. Only failed batch(es) remain selected — click Send to retry.`;
     }
   }
 }
